@@ -11,5 +11,7 @@
   "d1_databases": [
     { "binding": "DB", "database_name": "mayak", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "worker/migrations" }
   ],
+  // Напоминания: задание раз в 5 минут. Ключи: wrangler secret put VAPID_PUBLIC_KEY / VAPID_PRIVATE_JWK (npm run vapid)
+  "triggers": { "crons": ["*/5 * * * *"] },
   "observability": { "enabled": true }
 }

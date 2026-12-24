@@ -1,13 +1,53 @@
+import { z } from 'zod'
 import { recSchema, syncRequestSchema } from '../shared/schema/records'
 import type { Rec } from '../shared/domain/types'
+import { runReminders, sendTest, type PushEnv } from './reminders'
 import { applyBatch, type Stored } from './syncCore'
 
-interface Env {
-  DB: D1Database
-  ALLOWED_EMAILS?: string
+interface Env extends PushEnv {
   RESEND_API_KEY?: string
   MAIL_FROM?: string
   DEV_LOG_CODES?: string
+}
+
+const subSchema = z.object({
+  endpoint: z.string().url().startsWith('https://').max(1000),
+  keys: z.object({ p256dh: z.string().min(40).max(200), auth: z.string().min(10).max(100) }),
+})
+const kindSchema = z.object({ kind: z.enum(['habit', 'main', 'evening']) })
+
+/** Напоминания: подписка устройства, состояние, отметка «открыто», пробное. */
+async function push(route: string, req: Request, env: Env, userId: string): Promise<Response | null> {
+  const body = req.method === 'POST' ? ((await req.json().catch(() => ({}))) as unknown) : undefined
+  if (route === 'POST /api/push/subscribe') {
+    const p = subSchema.safeParse(body)
+    if (!p.success) return json({ error: 'Неверная подписка' }, 400)
+    await env.DB.prepare(
+      'INSERT INTO push_subs (endpoint, user_id, p256dh, auth, created_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(endpoint) DO UPDATE SET user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth',
+    ).bind(p.data.endpoint, userId, p.data.keys.p256dh, p.data.keys.auth, Date.now()).run()
+    return json({ ok: true })
+  }
+  if (route === 'POST /api/push/unsubscribe') {
+    const endpoint = (body as { endpoint?: unknown } | undefined)?.endpoint
+    if (typeof endpoint === 'string') await env.DB.prepare('DELETE FROM push_subs WHERE endpoint = ? AND user_id = ?').bind(endpoint, userId).run()
+    return json({ ok: true })
+  }
+  if (route === 'POST /api/push/opened' || route === 'POST /api/push/reset') {
+    const p = kindSchema.safeParse(body)
+    if (p.success) await env.DB.prepare('UPDATE push_state SET ignored = 0, paused = 0 WHERE user_id = ? AND kind = ?').bind(userId, p.data.kind).run()
+    return json({ ok: true })
+  }
+  if (route === 'GET /api/push/status') {
+    const devices = await env.DB.prepare('SELECT COUNT(*) AS n FROM push_subs WHERE user_id = ?').bind(userId).first<{ n: number }>()
+    const state = (await env.DB.prepare('SELECT kind, ignored, paused FROM push_state WHERE user_id = ?').bind(userId).all<{ kind: string; ignored: number; paused: number }>()).results
+    return json({ devices: devices?.n ?? 0, state, ready: !!env.VAPID_PUBLIC_KEY })
+  }
+  if (route === 'POST /api/push/test') {
+    if (await limited(env, `test:${userId}`, 10)) return json({ error: 'Слишком часто' }, 429)
+    const n = await sendTest(env, userId)
+    return n < 0 ? json({ error: 'Напоминания не настроены на сервере' }, 503) : json({ sent: n })
+  }
+  return null
 }
 
 const CODE_TTL = 10 * 60 * 1000
@@ -182,12 +222,20 @@ export default {
         if (token) await env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(await sha256(token)).run()
         return json({ ok: true }, 200, { 'set-cookie': sessionCookie('', 0) })
       }
+      if (route === 'GET /api/push/key') return json({ key: env.VAPID_PUBLIC_KEY ?? null })
       if (!user) return json({ error: 'Нужен вход' }, 401)
       if (route === 'GET /api/auth/me') return json({ email: user.email })
+      if (url.pathname.startsWith('/api/push/')) {
+        const r = await push(route, req, env, user.id)
+        if (r) return r
+      }
       if (route === 'POST /api/sync') return await sync(req, env, user.id)
       if (route === 'POST /api/data/delete') {
         // rev не сбрасывается: иначе другие устройства пропустят новые записи.
-        await env.DB.prepare('DELETE FROM records WHERE user_id = ?').bind(user.id).run()
+        await env.DB.batch([
+          env.DB.prepare('DELETE FROM records WHERE user_id = ?').bind(user.id),
+          env.DB.prepare('DELETE FROM push_subs WHERE user_id = ?').bind(user.id),
+        ])
         return json({ ok: true })
       }
       return json({ error: 'Не найдено' }, 404)
@@ -195,5 +243,9 @@ export default {
       console.error(e instanceof Error ? e.message : e)
       return json({ error: 'Ошибка сервера' }, 500)
     }
+  },
+
+  async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
+    ctx.waitUntil(runReminders(env))
   },
 } satisfies ExportedHandler<Env>

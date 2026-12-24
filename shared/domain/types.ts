@@ -1,4 +1,6 @@
 import type { LocalDate } from './dates'
+import type { RemindSettings } from './reminders'
+import type { FirstPath } from './unlock'
 
 export const REC_TYPES = [
   'settings', 'habit', 'mark', 'task', 'thought', 'goal', 'day', 'week', 'shadow', 'urge', 'focus', 'autoRating',
@@ -29,6 +31,17 @@ export interface SettingsData {
   created: LocalDate
   shadowSync: boolean
   onboarded: boolean
+  /** Напоминания и часовой пояс, по которому их считает сервер. */
+  remind?: RemindSettings
+  tz?: string
+  /** Разделы, открытые вручную раньше срока, и выбор на первом входе. */
+  unlocked?: string[]
+  firstPath?: FirstPath
+  /** Начало текущего сезона; по умолчанию — дата начала игры. */
+  seasonStart?: LocalDate
+  /** Сколько сезонов прошло до seasonStart. */
+  seasonN?: number
+  seaSound?: boolean
   fu?: FieldTimes
 }
 

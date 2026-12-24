@@ -12,7 +12,8 @@
     "typecheck": "tsc -b",
     "check": "tsc -b && vitest run && vite build",
     "db:migrate": "wrangler d1 migrations apply mayak --local",
-    "deploy": "npm run check && wrangler d1 migrations apply mayak --remote && wrangler deploy"
+    "deploy": "npm run check && wrangler d1 migrations apply mayak --remote && wrangler deploy",
+    "vapid": "node scripts/vapid.mjs"
   },
   "dependencies": {
     "@fontsource/golos-text": "^5.3.1",
