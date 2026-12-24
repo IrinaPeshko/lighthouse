@@ -1,6 +1,6 @@
 import { BALANCE } from './balance'
 import { addDays, diffDays, type LocalDate } from './dates'
-import { habitStats, isPlanned, type HabitStats } from './habit'
+import { habitStats, makePlanner, type HabitStats, type Planner } from './habit'
 import { levelOf } from './levels'
 import type { DayData, HabitData, MarkData, MarkKind, SettingsData, TaskData, UrgeData, WeekData } from './types'
 
@@ -34,6 +34,7 @@ export interface World {
   activeDays: LocalDate[]
   lastActive: LocalDate | undefined
   finds: { date: LocalDate; index: number }[]
+  planner: Planner
 }
 
 /** Свет за действия одного дня, без возвращения и щитов. */
@@ -74,7 +75,8 @@ export function computeWorld(snap: Snapshot, today: LocalDate, findCount: number
   }
   const habits = new Map<string, HabitStats>()
   const liveHabitIds = new Set(snap.habits.map((h) => h.id))
-  for (const h of snap.habits) habits.set(h.id, habitStats(h.data, marksByHabit.get(h.id) ?? new Map(), today))
+  const planner = makePlanner(snap.habits, marksByHabit, today)
+  for (const h of snap.habits) habits.set(h.id, habitStats(h.data, marksByHabit.get(h.id) ?? new Map(), today, (d) => planner.planned(h.id, d)))
 
   const marksByDay = groupBy(snap.marks.filter((m) => liveHabitIds.has(m.habitId)), (m) => m.date)
   const doneByDay = groupBy(snap.tasks.map((t) => t.data).filter((t) => t.done), (t) => t.doneDate)
@@ -111,7 +113,7 @@ export function computeWorld(snap: Snapshot, today: LocalDate, findCount: number
     const yesterday = addDays(d, -1)
     const plannedYesterday =
       yesterday >= start &&
-      (snap.habits.some((h) => isPlanned(h.data, yesterday)) || (plannedTasksByDay.get(yesterday)?.length ?? 0) > 0)
+      (snap.habits.some((h) => planner.planned(h.id, yesterday)) || (plannedTasksByDay.get(yesterday)?.length ?? 0) > 0)
     let returnBonus = 0
     if (active && !prevActive && plannedYesterday && (!lastBonus || diffDays(d, lastBonus) >= L.returnCooldownDays)) {
       returnBonus = L.returnBonus
@@ -135,5 +137,5 @@ export function computeWorld(snap: Snapshot, today: LocalDate, findCount: number
     }
   }
 
-  return { habits, light, total, level: levelOf(total), activeDays, lastActive: activeDays.at(-1), finds }
+  return { habits, light, total, level: levelOf(total), activeDays, lastActive: activeDays.at(-1), finds, planner }
 }

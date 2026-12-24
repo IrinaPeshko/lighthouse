@@ -58,6 +58,10 @@ export interface HabitData {
   schedule: Schedule[]
   pauses?: { from: LocalDate; to?: LocalDate }[]
   released?: LocalDate
+  /** Якорь — другая привычка: эта запланирована в те дни, когда та действительно была. */
+  after?: string
+  /** С какого дня действует привязка; раньше — собственное расписание. */
+  afterFrom?: LocalDate
 }
 
 export type MarkKind = 'min' | 'full'

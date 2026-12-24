@@ -86,6 +86,11 @@ export function Garden({ g }: { g: Game }) {
   )
 }
 
+const parentName = (g: Game, h: Rec<HabitData>) => {
+  const p = h.data.after ? g.habits.find((x) => x.id === h.data.after && !x.data.released) : undefined
+  return p?.data.name
+}
+
 const ratingsOf = (g: Game, habitId: string) => g.ratings.filter((r) => r.data.habitId === habitId).map((r) => r.data.value)
 
 function HabitCardView({ g, h }: { g: Game; h: Rec<HabitData> }) {
@@ -157,7 +162,11 @@ export function HabitDetailSheet({ g, id }: { g: Game; id: string }) {
       <p className="if-then">Если <em>{h.data.anchor.toLowerCase()}</em>, то <em>{h.data.mini.toLowerCase()}</em>{h.data.full ? <> (полностью: {h.data.full})</> : null}</p>
       {h.data.why && <p>Зачем: {h.data.why}</p>}
       {h.data.env && <p>Среда: {h.data.env}</p>}
-      <p className="hint">Дни: {(h.data.schedule.at(-1)?.days ?? []).map((d) => DAY_NAMES[d]).join(', ')}</p>
+      <p className="hint">
+        {parentName(g, h)
+          ? `Дни: когда был «${parentName(g, h)}». Перенесли — привычка переедет следом; не было — её не ждут.`
+          : `Дни: ${(h.data.schedule.at(-1)?.days ?? []).map((d) => DAY_NAMES[d]).join(', ')}`}
+      </p>
       <h3 className="list-title">Сегодня</h3>
       <div className="row wrap">
         <button className={`btn${mark === 'min' ? ' primary' : ''}`} onClick={() => Act.setMark(h.id, g.today, mark === 'min' ? null : 'min')}>Минимум</button>
@@ -184,22 +193,40 @@ export function HabitSheet({ g, id }: { g: Game; id?: string }) {
   const [why, setWhy] = useState(h?.data.why ?? '')
   const [days, setDays] = useState<number[]>(h?.data.schedule.at(-1)?.days ?? [0, 1, 2, 3, 4, 5, 6])
   const [asked, setAsked] = useState(false)
+  const [after, setAfter] = useState<string | undefined>(h?.data.after)
+  // Якорем может быть любая другая живая привычка, если цепочка не замкнётся в круг.
+  const parents = g.activeHabits.filter((x) => x.id !== h?.id && (!h || g.world.planner.canChain(h.id, x.id)))
+  const parent = parents.find((x) => x.id === after)
 
   const firstWeek = diffDays(g.today, g.settings.created) < 7
   const growing = g.activeHabits.filter((x) => (g.world.habits.get(x.id)?.strength ?? 0) < BALANCE.habit.anchored && !(x.data.pauses ?? []).some((p) => !p.to))
   const limit = firstWeek ? BALANCE.limits.newHabitsFirstWeek : BALANCE.limits.newHabits
-  const valid = name.trim() && anchor.trim() && mini.trim() && days.length > 0
+  const valid = name.trim() && (parent || anchor.trim()) && mini.trim() && (parent || days.length > 0)
 
   const save = async () => {
     if (!valid) return
+    // При привязке собственные дни берутся у якоря: они нужны, если якорь отпустят.
+    const ownDays = parent ? (parent.data.schedule.at(-1)?.days ?? days) : days
     const schedule = h ? [...h.data.schedule] : []
     const lastDays = schedule.at(-1)?.days
-    if (!h || JSON.stringify(lastDays) !== JSON.stringify(days)) {
+    if (!h || JSON.stringify(lastDays) !== JSON.stringify(ownDays)) {
       if (schedule.at(-1)?.from === g.today) schedule.pop()
-      schedule.push({ from: h ? g.today : g.today, days: [...days].sort() })
+      schedule.push({ from: g.today, days: [...ownDays].sort() })
     }
     await Act.saveHabit(
-      { ...(h?.data ?? {}), name: name.trim(), anchor: anchor.trim(), mini: mini.trim(), full: full.trim() || undefined, env: env.trim() || undefined, why: why.trim() || undefined, created: h?.data.created ?? g.today, schedule },
+      {
+        ...(h?.data ?? {}),
+        name: name.trim(),
+        anchor: parent ? `После «${parent.data.name}»` : anchor.trim(),
+        mini: mini.trim(),
+        full: full.trim() || undefined,
+        env: env.trim() || undefined,
+        why: why.trim() || undefined,
+        created: h?.data.created ?? g.today,
+        schedule,
+        after: parent?.id,
+        afterFrom: parent ? (h?.data.after === parent.id ? h.data.afterFrom : g.today) : undefined,
+      },
       h?.id,
     )
     nav.close()
@@ -232,9 +259,32 @@ export function HabitSheet({ g, id }: { g: Game; id?: string }) {
       )}
       <form onSubmit={(e) => { e.preventDefault(); void save() }}>
         <Field label="Название" value={name} onChange={setName} placeholder="Растяжка" />
-        <Field label="Якорь: если…" value={anchor} onChange={setAnchor} placeholder="После утреннего кофе" hint="Обязательно: событие, место или время, после которого вы это делаете." />
+        {parents.length > 0 && (
+          <>
+            <p className="label">Якорь: если…</p>
+            <div className="chips" role="radiogroup" aria-label="Вид якоря">
+              <button type="button" role="radio" aria-checked={!parent} className={`chip${!parent ? ' on' : ''}`} onClick={() => setAfter(undefined)}>Событие или время</button>
+              <button type="button" role="radio" aria-checked={!!parent} className={`chip${parent ? ' on' : ''}`} onClick={() => setAfter(parents[0]?.id)}>После другой привычки</button>
+            </div>
+          </>
+        )}
+        {parent ? (
+          <>
+            <div className="chips" role="radiogroup" aria-label="После какой привычки">
+              {parents.map((x) => (
+                <button type="button" role="radio" key={x.id} aria-checked={x.id === parent.id} className={`chip${x.id === parent.id ? ' on' : ''}`} onClick={() => setAfter(x.id)}>
+                  После «{x.data.name}»
+                </button>
+              ))}
+            </div>
+            <p className="hint">Дни будут те же, что у «{parent.data.name}». Перенесли — эта привычка переедет следом. Не было «{parent.data.name}» — эту никто не ждёт. На экране «Сегодня» она появится сразу после отметки «{parent.data.name}».</p>
+          </>
+        ) : (
+          <Field label={parents.length ? 'Событие, место или время' : 'Якорь: если…'} value={anchor} onChange={setAnchor} placeholder="После утреннего кофе" hint="Обязательно: событие, место или время, после которого вы это делаете." />
+        )}
         <Field label="…то минимум" value={mini} onChange={setMini} placeholder="1 минута растяжки" hint="Должен получаться даже в худший день. Минимум — это полноценный день." />
         <Field label="Полная версия" value={full} onChange={setFull} placeholder="10 минут растяжки" hint="По желанию." />
+        {!parent && <>
         <p className="label">Дни</p>
         <div className="chips" role="group" aria-label="Дни недели">
           {DAY_NAMES.map((d, i) => (
@@ -242,12 +292,13 @@ export function HabitSheet({ g, id }: { g: Game; id?: string }) {
           ))}
         </div>
         <p className="hint">Пропуском считается только запланированный день. Щитов в неделю: {days.length >= 6 ? 2 : days.length >= 3 ? 1 : 0}{days.length <= 2 && days.length > 0 ? ', зато день можно перенести внутри недели' : ''}.</p>
+        </>}
         <Field label="Одно изменение среды" value={env} onChange={setEnv} placeholder="Коврик лежит у стола" hint="Сделайте его сразу после сохранения." />
         <Field label="Зачем мне это" value={why} onChange={setWhy} placeholder="Чтобы не болела спина" hint="Покажем в трудный день." />
         <button className="btn primary block" type="submit" disabled={!valid}>{h ? 'Сохранить' : 'Посадить'}</button>
-        {!valid && <p className="hint">Нужны название, якорь, минимум и хотя бы один день: без плана «если — то» привычка не приживается.</p>}
+        {!valid && <p className="hint">Нужны название, якорь, минимум и {parent ? 'выбранная привычка' : 'хотя бы один день'}: без плана «если — то» привычка не приживается.</p>}
       </form>
-      {h && <p className="hint">Изменение дней действует с сегодняшнего дня, прошлое не пересчитывается. Сегодня {DAY_NAMES[weekday(g.today)]}.</p>}
+      {h && !parent && <p className="hint">Изменение дней действует с сегодняшнего дня, прошлое не пересчитывается. Сегодня {DAY_NAMES[weekday(g.today)]}.</p>}
     </Sheet>
   )
 }

@@ -1,7 +1,7 @@
 import { addDays, type LocalDate } from '../shared/domain/dates'
-import { isPlanned } from '../shared/domain/habit'
+import { makePlanner } from '../shared/domain/habit'
 import { dueReminders, IGNORED_STOP, REMINDER_TEXT, toMinutes, WINDOW_MIN, type ReminderKind, type RemindSettings } from '../shared/domain/reminders'
-import type { HabitData, MarkData, SettingsData, TaskData } from '../shared/domain/types'
+import type { HabitData, MarkData, MarkKind, SettingsData, TaskData } from '../shared/domain/types'
 import { sendPush, type PushSub, type Vapid } from './push'
 
 export interface PushEnv {
@@ -98,10 +98,11 @@ async function remindUser(env: PushEnv, userId: string, now: Date, v: Vapid) {
   const [day] = await rows<{ scroll?: boolean }>(env.DB, 'SELECT data FROM records WHERE user_id = ? AND id = ? AND deleted_at IS NULL', userId, `day:${date}`)
   const sent = (await env.DB.prepare('SELECT kind FROM push_log WHERE user_id = ? AND local_date = ?').bind(userId, date).all<{ kind: ReminderKind }>()).results.map((r) => r.kind)
 
-  const marked = new Set(marks.map((m) => m.habitId))
+  const marksByHabit = new Map<string, Map<string, MarkKind>>(marks.map((m) => [m.habitId, new Map([[m.date, m.kind]])]))
+  const planner = makePlanner(habits, marksByHabit, date)
   const due = dueReminders(remind, {
     minutes,
-    habitsPending: habits.some((h) => isPlanned(h.data, date) && !marked.has(h.id)),
+    habitsPending: habits.some((h) => !h.data.released && planner.visibleToday(h.id) && !marksByHabit.has(h.id)),
     main: mains[0] ? { time: mains[0].time, done: mains[0].done } : null,
     scrollDone: !!day?.scroll,
     sent,

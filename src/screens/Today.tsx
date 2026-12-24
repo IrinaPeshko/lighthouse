@@ -261,6 +261,7 @@ export function TaskRow({ g, t }: { g: Game; t: Rec<TaskData> }) {
 function HabitRow({ g, h, mode }: { g: Game; h: Rec<HabitData>; mode: DayMode }) {
   const mark = g.marksToday.get(h.id)
   const st = g.world.habits.get(h.id)
+  const next = g.activeHabits.filter((x) => x.data.after === h.id && !g.marksToday.has(x.id)).map((x) => x.data.name)
   const label = mark === 'full' ? 'Полностью' : mark === 'min' ? (h.data.full && mode !== 'fog' ? 'Минимум · ещё касание — полностью' : 'Минимум') : mode === 'fog' ? h.data.mini : `${h.data.mini}${h.data.full ? ` · полностью: ${h.data.full}` : ''}`
   return (
     <div className={`item${mark ? ' done' : ''}`}>
@@ -276,6 +277,7 @@ function HabitRow({ g, h, mode }: { g: Game; h: Rec<HabitData>; mode: DayMode })
         <span className="item-sub">
           {h.data.anchor} → {label}
           {st && !mark && st.shieldsLeft > 0 ? ` · щитов: ${st.shieldsLeft}` : ''}
+          {next.length > 0 && !mark ? ` · потом: ${next.join(', ')}` : ''}
         </span>
       </button>
     </div>

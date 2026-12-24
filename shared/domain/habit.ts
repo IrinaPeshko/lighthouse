@@ -63,7 +63,12 @@ export function isPlanned(h: HabitData, d: LocalDate): boolean {
  * Сила привычки и всё, что из неё следует. Значения выводятся из отметок и
  * никогда не хранятся: исправленная отметка честно пересчитывает всё.
  */
-export function habitStats(h: HabitData, marks: Map<LocalDate, MarkKind>, today: LocalDate): HabitStats {
+export function habitStats(
+  h: HabitData,
+  marks: Map<LocalDate, MarkKind>,
+  today: LocalDate,
+  planFn: (d: LocalDate) => boolean = (d) => isPlanned(h, d),
+): HabitStats {
   const days = new Map<LocalDate, DayState>()
   const unusedShields = new Map<LocalDate, number>()
   let s = 0
@@ -78,13 +83,13 @@ export function habitStats(h: HabitData, marks: Map<LocalDate, MarkKind>, today:
     if (d === h.created || weekday(d) === 0) {
       const ws = weekStart(d)
       const week = range(ws, addDays(ws, 6)).filter((x) => x >= h.created)
-      const planned = week.filter((x) => isPlanned(h, x)).length
+      const planned = week.filter((x) => planFn(x)).length
       shieldsPerWeek = shieldsFor(planned)
       shieldsLeft = shieldsPerWeek
-      transfers = planned <= 2 ? week.filter((x) => x <= today && !isPlanned(h, x) && isActiveOn(h, x) && marks.has(x)).length : 0
+      transfers = planned <= 2 ? week.filter((x) => x <= today && !planFn(x) && isActiveOn(h, x) && marks.has(x)).length : 0
     }
     const mark = marks.get(d)
-    const planned = isPlanned(h, d)
+    const planned = planFn(d)
     if (mark && isActiveOn(h, d)) {
       s = grow(s)
       reps++
@@ -124,7 +129,7 @@ export function habitStats(h: HabitData, marks: Map<LocalDate, MarkKind>, today:
   let of = 0
   for (const [d, st] of days) {
     if (d < from) continue
-    if ((st === 'full' || st === 'min') && isPlanned(h, d)) {
+    if ((st === 'full' || st === 'min') && planFn(d)) {
       done++
       of++
     } else if (st === 'miss') of++
@@ -139,7 +144,7 @@ export function habitStats(h: HabitData, marks: Map<LocalDate, MarkKind>, today:
     days,
     rhythm: { done, of },
     unusedShields,
-    plannedToday: isPlanned(h, today),
+    plannedToday: planFn(today),
   }
 }
 
@@ -154,3 +159,56 @@ export function ratingDue(h: HabitData, lastRating: LocalDate | undefined, today
   const since = lastRating ?? h.created
   return diffDays(today, since) >= 14
 }
+
+export interface HabitRef { id: string; data: HabitData }
+
+/**
+ * Расписание с учётом привязки «после другой привычки».
+ * Прошлые дни: привязанная привычка запланирована, только если та, другая, действительно была отмечена.
+ * Так перенос урока переносит и спорт, а несостоявшийся урок не делает спорт пропуском.
+ * Сегодня и дальше: запланирована там же, где ожидается другая привычка.
+ */
+export function makePlanner(habits: HabitRef[], marksByHabit: Map<string, Map<LocalDate, MarkKind>>, today: LocalDate) {
+  const byId = new Map(habits.map((h) => [h.id, h]))
+
+  const parentOf = (h: HabitRef, d: LocalDate): HabitRef | undefined => {
+    if (!h.data.after || (h.data.afterFrom && d < h.data.afterFrom)) return undefined
+    const p = byId.get(h.data.after)
+    return p && p.id !== h.id && !(p.data.released && p.data.released <= d) ? p : undefined
+  }
+  const marked = (id: string, d: LocalDate) => marksByHabit.get(id)?.has(d) ?? false
+
+  const planned = (id: string, d: LocalDate, depth = 0): boolean => {
+    const h = byId.get(id)
+    if (!h) return false
+    const p = depth < 8 ? parentOf(h, d) : undefined
+    if (!p) return isPlanned(h.data, d)
+    if (!isActiveOn(h.data, d)) return false
+    if (marked(p.id, d)) return true
+    return d >= today && planned(p.id, d, depth + 1)
+  }
+
+  /** Показывать ли сегодня на экране «Сегодня»: привязанная появляется, когда другая отмечена. */
+  const visibleToday = (id: string): boolean => {
+    const h = byId.get(id)
+    if (!h) return false
+    if (marked(id, today)) return true
+    const p = parentOf(h, today)
+    if (!p) return isPlanned(h.data, today)
+    return isActiveOn(h.data, today) && marked(p.id, today)
+  }
+
+  /** Можно ли сделать `parentId` якорем для `id`, не замкнув цепочку в круг. */
+  const canChain = (id: string, parentId: string): boolean => {
+    let cur: string | undefined = parentId
+    for (let i = 0; cur && i < 20; i++) {
+      if (cur === id) return false
+      cur = byId.get(cur)?.data.after
+    }
+    return true
+  }
+
+  return { planned, visibleToday, canChain }
+}
+
+export type Planner = ReturnType<typeof makePlanner>

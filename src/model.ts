@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { BALANCE } from '../shared/domain/balance'
 import { addDays, diffDays, isoWeek, type LocalDate } from '../shared/domain/dates'
-import { isPlanned } from '../shared/domain/habit'
 import { seasonOf } from '../shared/domain/seasons'
 import { shadowStats } from '../shared/domain/shadow'
 import { isUnlocked, unlockedToday, type Feature } from '../shared/domain/unlock'
@@ -111,7 +110,7 @@ export function todayTasks(g: Game) {
 }
 
 export function plannedHabits(g: Game) {
-  return g.activeHabits.filter((h) => isPlanned(h.data, g.today) || g.marksToday.has(h.id))
+  return g.activeHabits.filter((h) => g.world.planner.visibleToday(h.id))
 }
 
 /** Незавершённые дела прошлых дней: сами на завтра не переезжают, решаем про каждое. */
