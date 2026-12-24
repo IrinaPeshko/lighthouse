@@ -55,6 +55,8 @@ export interface Game {
   day: DayData
   days: Map<LocalDate, DayData>
   marksToday: Map<string, MarkKind>
+  /** Отметки по дням: дата → привычка → вид. */
+  marksByDate: Map<LocalDate, Map<string, MarkKind>>
 }
 
 const FALLBACK: SettingsData = { dayStartHour: 4, sound: true, seed: 'seed', created: '2026-01-01', shadowSync: false, onboarded: false }
@@ -77,8 +79,13 @@ export function useGame(): Game {
       today,
       FINDS.length,
     )
-    const marksToday = new Map<string, MarkKind>()
-    for (const m of marks) if (m.data.date === today) marksToday.set(m.data.habitId, m.data.kind)
+    const marksByDate = new Map<LocalDate, Map<string, MarkKind>>()
+    for (const m of marks) {
+      let byHabit = marksByDate.get(m.data.date)
+      if (!byHabit) marksByDate.set(m.data.date, (byHabit = new Map()))
+      byHabit.set(m.data.habitId, m.data.kind)
+    }
+    const marksToday = marksByDate.get(today) ?? new Map<string, MarkKind>()
     return {
       today,
       settings: st,
@@ -96,17 +103,27 @@ export function useGame(): Game {
       day: days.get(today) ?? {},
       days,
       marksToday,
+      marksByDate,
     }
   }, [version, today])
 }
 
 // ——— Производные выборки ———
 
-export function todayTasks(g: Game) {
-  const list = g.tasks.filter((t) => t.data.date === g.today || (t.data.done && t.data.doneDate === g.today && t.data.date !== null))
-  const main = list.find((t) => t.data.main)
-  const small = list.filter((t) => !t.data.main).sort((a, b) => a.data.created.localeCompare(b.data.created) || a.updatedAt - b.updatedAt)
+/** Дела одного дня: назначенные на него и сделанные в этот день. */
+export function dayTasks(g: Game, date: LocalDate) {
+  const list = g.tasks.filter((t) => t.data.date === date || (t.data.done && t.data.doneDate === date && t.data.date !== null))
+  const main = list.find((t) => t.data.main && t.data.date === date)
+  const small = list.filter((t) => t !== main).sort((a, b) => a.data.created.localeCompare(b.data.created) || a.updatedAt - b.updatedAt)
   return { main, small }
+}
+
+export const todayTasks = (g: Game) => dayTasks(g, g.today)
+
+/** Привычки дня: в прошлом — запланированные и отмеченные, сегодня и дальше — по расписанию. */
+export function dayHabits(g: Game, date: LocalDate) {
+  const marks = g.marksByDate.get(date)
+  return g.habits.filter((h) => h.data.created <= date && (marks?.has(h.id) || (!h.data.released || date < h.data.released) && g.world.planner.planned(h.id, date)))
 }
 
 export function plannedHabits(g: Game) {
@@ -238,11 +255,19 @@ export const Act = {
     if (done) chime()
   },
 
-  /** Сделать главным: прежнее главное становится малым делом. */
-  async makeMain(g: Game, id: string) {
-    const { main } = todayTasks(g)
+  /** Сделать главным на день: прежнее главное этого дня становится малым делом. */
+  async makeMain(g: Game, id: string, date: LocalDate = g.today) {
+    const { main } = dayTasks(g, date)
     if (main && main.id !== id) await Store.patch<TaskData>(main.id, { main: false })
-    await Store.patch<TaskData>(id, { main: true, date: g.today })
+    await Store.patch<TaskData>(id, { main: true, date })
+  },
+
+  /** Перенести дело на день. Главное остаётся главным, если у того дня главного ещё нет. */
+  async setTaskDate(g: Game, id: string, date: LocalDate | null) {
+    const t = g.tasks.find((x) => x.id === id)
+    if (!t) return
+    const keepMain = !!t.data.main && date !== null && !dayTasks(g, date).main
+    await Store.patch<TaskData>(id, { date, main: keepMain, later: false })
   },
 
   moveTask: (id: string, date: LocalDate | null, later = false) => Store.patch<TaskData>(id, { date, later, main: false }),

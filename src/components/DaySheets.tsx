@@ -7,6 +7,7 @@ import { chime } from '../feedback'
 import { Act, dayMode, inboxTasks, leftovers, todayTasks, unlocked, type Game } from '../model'
 import { nav } from '../nav'
 import { DISTRACTIONS, FOX, OBSTACLES, type Obstacle } from '../texts/ru'
+import { DatePick } from './DatePick'
 import { Chips, Empty, Field, Icon, Sheet } from './ui'
 
 // ——— Трюм: всё из головы ———
@@ -127,6 +128,7 @@ export function TaskSheet({ g, id, main, date, goalId }: { g: Game; id?: string;
   const [firstMove, setFirstMove] = useState(t?.data.firstMove ?? '')
   const [time, setTime] = useState(t?.data.time ?? '')
   const [companion, setCompanion] = useState(t?.data.companion ?? '')
+  const [when, setWhen] = useState<string | null>(t ? t.data.date : (date ?? null))
   const isMain = t ? !!t.data.main : !!main
   const { small } = todayTasks(g)
   const overLimit = !t && !main && !goalId && date === g.today && small.length >= BALANCE.limits.smallTasks
@@ -134,11 +136,13 @@ export function TaskSheet({ g, id, main, date, goalId }: { g: Game; id?: string;
   const save = async () => {
     if (!title.trim()) return
     const part = { title: title.trim(), firstMove: firstMove.trim() || undefined, time: time || undefined, companion: companion.trim() || undefined }
-    if (t) await Store.patch<TaskData>(t.id, part)
-    else {
+    if (t) {
+      await Store.patch<TaskData>(t.id, part)
+      if (when !== t.data.date) await Act.setTaskDate(g, t.id, when)
+    } else {
       const goal = goalId ? g.goals.find((x) => x.id === goalId) : undefined
-      const newId = await Act.addTask({ ...part, date: date ?? null, goalId, chapter: goal?.data.chapters.length })
-      if (main) await Act.makeMain(g, newId)
+      const newId = await Act.addTask({ ...part, date: when, goalId, chapter: goal?.data.chapters.length })
+      if (main && when) await Act.makeMain(g, newId, when)
     }
     nav.close()
   }
@@ -161,7 +165,7 @@ export function TaskSheet({ g, id, main, date, goalId }: { g: Game; id?: string;
   return (
     <Sheet title={t ? 'Дело' : isMain ? 'Главное дело дня' : goalId ? 'Новый шаг' : 'Новое дело'}>
       <form onSubmit={(e) => { e.preventDefault(); void save() }}>
-        <Field label="Что сделать" value={title} onChange={setTitle} placeholder="Созвон на испанском, 15 минут" autoFocus={!t} />
+        <Field label="Что сделать" value={title} onChange={setTitle} placeholder="Продлить страховку" autoFocus={!t} />
         <Field label="Первое движение" value={firstMove} onChange={setFirstMove} placeholder="Открыть ссылку на звонок" hint="То, что можно начать за 2 минуты." />
         <div className="two">
           <div className="field">
@@ -170,13 +174,13 @@ export function TaskSheet({ g, id, main, date, goalId }: { g: Game; id?: string;
           </div>
           <Field label="Спутник" value={companion} onChange={setCompanion} placeholder="Подкаст, музыка" />
         </div>
-        <button className="btn primary block" type="submit" disabled={!title.trim()}>{t ? 'Сохранить' : 'Добавить'}</button>
+        {!t?.data.done && <DatePick today={g.today} value={when} onChange={setWhen} allowNone={!isMain || !!t} />}
+        <button className="btn primary block" type="submit" disabled={!title.trim() || (isMain && !t && !when)}>{t ? 'Сохранить' : 'Добавить'}</button>
       </form>
       {t && (
         <div className="row wrap actions">
-          {!t.data.main && <button className="btn" onClick={() => { void Act.makeMain(g, t.id); nav.close() }}>Сделать главным</button>}
+          {!t.data.main && <button className="btn" onClick={() => { void Act.makeMain(g, t.id, t.data.date && t.data.date >= g.today ? t.data.date : g.today); nav.close() }}>Сделать главным</button>}
           {unlocked(g, 'focus') && <button className="btn" onClick={() => { nav.overlay({ kind: 'focus', taskId: t.id, minutes: 25 }) }}>Фокус</button>}
-          <button className="btn" onClick={() => { void Act.moveTask(t.id, addDays(g.today, 1)); nav.close() }}>На завтра</button>
           <button className="btn" onClick={() => { void Act.moveTask(t.id, null); nav.close() }}>В Трюм</button>
           {unlocked(g, 'focus') && <button className="btn ghost" onClick={() => nav.open({ kind: 'helper', taskId: t.id })}>Не могу начать</button>}
           <button className="btn ghost" onClick={() => { void Act.removeTask(t.id); nav.close() }}>Убрать</button>

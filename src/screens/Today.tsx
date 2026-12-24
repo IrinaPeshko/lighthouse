@@ -4,7 +4,8 @@ import { addDays } from '../../shared/domain/dates'
 import type { DayMode, HabitData, Rec, TaskData } from '../../shared/domain/types'
 import { Chips, Icon } from '../components/ui'
 import { Store } from '../db/store'
-import { Act, dayMode, isReturning, leftovers, newToday, plannedHabits, season, todayTasks, unlocked, useHour, type Game } from '../model'
+import { shortDay } from '../components/DatePick'
+import { Act, dayHabits, dayMode, dayTasks, isReturning, leftovers, newToday, plannedHabits, season, todayTasks, unlocked, useHour, type Game } from '../model'
 import { nav } from '../nav'
 import { SceneFor } from '../scene/SceneFor'
 import { FOX, MODES, UNLOCK_TEXT } from '../texts/ru'
@@ -106,6 +107,8 @@ export function Today({ g }: { g: Game }) {
         ) : (
           habits.map((h) => <HabitRow key={h.id} g={g} h={h} mode={mode} />)
         )}
+
+        <Ahead g={g} />
 
         {old.length > 0 && (
           <button className="quiet-link" onClick={() => nav.open({ kind: 'leftovers' })}>
@@ -281,5 +284,32 @@ function HabitRow({ g, h, mode }: { g: Game; h: Rec<HabitData>; mode: DayMode })
         </span>
       </button>
     </div>
+  )
+}
+
+/** Полоса «Впереди»: ближайшая неделя, вход в календарь. */
+function Ahead({ g }: { g: Game }) {
+  const days = Array.from({ length: 7 }, (_, i) => addDays(g.today, i + 1))
+  return (
+    <>
+      <h3 className="list-title">
+        Впереди
+        <button className="link-btn" onClick={() => nav.calendar()}>Календарь</button>
+      </h3>
+      <div className="ahead" role="list">
+        {days.map((d, i) => {
+          const { main, small } = dayTasks(g, d)
+          const n = (main ? 1 : 0) + small.length
+          const habits = dayHabits(g, d).length
+          return (
+            <button key={d} role="listitem" className="ahead-day" onClick={() => nav.calendar(d)} aria-label={`${i === 0 ? 'Завтра' : shortDay(d)}: ${main ? `главное — ${main.data.title}, ` : ''}дел ${n}, привычек ${habits}`}>
+              <span className="ahead-wd">{i === 0 ? 'Завтра' : shortDay(d)}</span>
+              <span className="ahead-main">{main ? main.data.title : n ? `Дел: ${n}` : '—'}</span>
+              <span className="ahead-sub">{main && n > 1 ? `ещё ${n - 1} · ` : ''}привычек {habits}</span>
+            </button>
+          )
+        })}
+      </div>
+    </>
   )
 }

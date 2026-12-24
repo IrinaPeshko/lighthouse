@@ -6,6 +6,7 @@ import { FocusOverlay } from './components/Focus'
 import { Locked } from './components/Locked'
 import { Act, unlocked, useGame } from './model'
 import { nav, useNav, type Tab } from './nav'
+import { CalendarScreen } from './screens/CalendarScreen'
 import { Garden } from './screens/Garden'
 import { Journal } from './screens/Journal'
 import { MapScreen } from './screens/MapScreen'
@@ -14,8 +15,9 @@ import { Shadows, WaveOverlay } from './screens/Shadows'
 import { Today } from './screens/Today'
 import { useSync } from './sync/sync'
 
-const TABS: { id: Tab; label: string; icon: string }[] = [
+const TABS: { id: Tab; label: string; icon: string; desktop?: boolean }[] = [
   { id: 'today', label: 'Сегодня', icon: 'today' },
+  { id: 'calendar', label: 'Календарь', icon: 'calendar', desktop: true },
   { id: 'map', label: 'Карта', icon: 'map' },
   { id: 'garden', label: 'Сад', icon: 'garden' },
   { id: 'shadows', label: 'Тени', icon: 'shadows' },
@@ -59,7 +61,7 @@ export function App({ update }: { update: (() => void) | null }) {
           <Icon name="flame" size={20} /> Маяк
         </div>
         {TABS.map((t) => (
-          <button key={t.id} className={`tab${tab === t.id ? ' on' : ''}${t.id !== 'today' && t.id !== 'garden' && !unlocked(g, t.id) ? ' soon' : ''}`} aria-current={tab === t.id ? 'page' : undefined} onClick={() => nav.tab(t.id)}>
+          <button key={t.id} className={`tab${tab === t.id ? ' on' : ''}${t.desktop ? ' desktop-only' : ''}${(t.id === 'map' || t.id === 'shadows' || t.id === 'journal') && !unlocked(g, t.id) ? ' soon' : ''}`} aria-current={tab === t.id ? 'page' : undefined} onClick={() => nav.tab(t.id)}>
             <Icon name={t.icon} />
             <span>{t.label}</span>
           </button>
@@ -78,6 +80,7 @@ export function App({ update }: { update: (() => void) | null }) {
           </div>
           <div className="top-actions">
             {sync.email && <span className={`sync-dot ${sync.status}`} title={`Синхронизация: ${sync.status}`} aria-label={`Синхронизация: ${sync.status === 'idle' ? 'всё сохранено' : sync.status}`} />}
+            <button className={`icon-btn mobile-only${tab === 'calendar' ? ' active' : ''}`} onClick={() => nav.calendar()} aria-label="Календарь"><Icon name="calendar" /></button>
             <button className="icon-btn" onClick={() => nav.open({ kind: 'settings' })} aria-label="Настройки"><Icon name="gear" /></button>
           </div>
         </header>
@@ -89,6 +92,7 @@ export function App({ update }: { update: (() => void) | null }) {
           </div>
         )}
         {tab === 'today' && <Today g={g} />}
+        {tab === 'calendar' && <CalendarScreen g={g} />}
         {tab === 'map' && (unlocked(g, 'map') ? <MapScreen g={g} /> : <Locked g={g} f="map" />)}
         {tab === 'garden' && <Garden g={g} />}
         {tab === 'shadows' && (unlocked(g, 'shadows') ? <Shadows g={g} /> : <Locked g={g} f="shadows" />)}

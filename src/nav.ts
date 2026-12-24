@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 
-export type Tab = 'today' | 'map' | 'garden' | 'shadows' | 'journal'
+export type Tab = 'today' | 'calendar' | 'map' | 'garden' | 'shadows' | 'journal'
 
 export type Sheet =
   | { kind: 'inbox' }
@@ -23,9 +23,9 @@ export type Sheet =
 
 export type Overlay = { kind: 'focus'; taskId?: string; minutes: number } | { kind: 'wave'; shadowId: string }
 
-interface NavState { tab: Tab; sheet: Sheet | null; overlay: Overlay | null; toast: string | null }
+interface NavState { tab: Tab; sheet: Sheet | null; overlay: Overlay | null; toast: string | null; calendarDate: string | null }
 
-let state: NavState = { tab: 'today', sheet: null, overlay: null, toast: null }
+let state: NavState = { tab: 'today', sheet: null, overlay: null, toast: null, calendarDate: null }
 const listeners = new Set<() => void>()
 let toastTimer: number | undefined
 
@@ -37,6 +37,11 @@ function set(part: Partial<NavState>) {
 export const nav = {
   tab: (tab: Tab) => {
     set({ tab, sheet: null })
+    window.scrollTo({ top: 0 })
+  },
+  /** Открыть календарь на нужном дне. */
+  calendar: (date: string | null = null) => {
+    set({ tab: 'calendar', sheet: null, calendarDate: date })
     window.scrollTo({ top: 0 })
   },
   open: (sheet: Sheet) => set({ sheet }),
