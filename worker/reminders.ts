@@ -1,6 +1,6 @@
 import { addDays, type LocalDate } from '../shared/domain/dates'
 import { isPlanned } from '../shared/domain/habit'
-import { dueReminders, IGNORED_STOP, REMINDER_TEXT, type ReminderKind, type RemindSettings } from '../shared/domain/reminders'
+import { dueReminders, IGNORED_STOP, REMINDER_TEXT, toMinutes, WINDOW_MIN, type ReminderKind, type RemindSettings } from '../shared/domain/reminders'
 import type { HabitData, MarkData, SettingsData, TaskData } from '../shared/domain/types'
 import { sendPush, type PushSub, type Vapid } from './push'
 
@@ -77,11 +77,24 @@ async function remindUser(env: PushEnv, userId: string, now: Date, v: Vapid) {
   const remind = settings?.remind
   if (!remind || (!remind.habit && !remind.main && !remind.evening)) return
   const { date, minutes } = localNow(settings.tz ?? 'UTC', now, settings.dayStartHour ?? 4)
+  // Ранний выход: если ни одно напоминание по времени не подходит, базу дальше не читаем.
+  const near = (t?: string | null) => {
+    const at = toMinutes(t)
+    return at !== null && minutes >= at && minutes < at + WINDOW_MIN
+  }
+  if (!near(remind.habit) && !near(remind.evening) && !remind.main) return
 
-  const habits = (await env.DB.prepare("SELECT id, data FROM records WHERE user_id = ? AND type = 'habit' AND deleted_at IS NULL").bind(userId).all<{ id: string; data: string }>())
-    .results.map((r) => ({ id: r.id, data: JSON.parse(r.data) as HabitData }))
-  const marks = await rows<MarkData>(env.DB, "SELECT data FROM records WHERE user_id = ? AND type = 'mark' AND deleted_at IS NULL AND json_extract(data, '$.date') = ?", userId, date)
-  const mains = await rows<TaskData>(env.DB, "SELECT data FROM records WHERE user_id = ? AND type = 'task' AND deleted_at IS NULL AND json_extract(data, '$.date') = ? AND json_extract(data, '$.main') = 1", userId, date)
+  const habitWindow = near(remind.habit)
+  const habits = habitWindow
+    ? (await env.DB.prepare("SELECT id, data FROM records WHERE user_id = ? AND type = 'habit' AND deleted_at IS NULL").bind(userId).all<{ id: string; data: string }>())
+        .results.map((r) => ({ id: r.id, data: JSON.parse(r.data) as HabitData }))
+    : []
+  const marks = habitWindow
+    ? await rows<MarkData>(env.DB, "SELECT data FROM records WHERE user_id = ? AND type = 'mark' AND json_extract(data, '$.date') = ? AND deleted_at IS NULL", userId, date)
+    : []
+  const mains = remind.main
+    ? await rows<TaskData>(env.DB, "SELECT data FROM records WHERE user_id = ? AND type = 'task' AND json_extract(data, '$.date') = ? AND deleted_at IS NULL AND json_extract(data, '$.main') = 1", userId, date)
+    : []
   const [day] = await rows<{ scroll?: boolean }>(env.DB, 'SELECT data FROM records WHERE user_id = ? AND id = ? AND deleted_at IS NULL', userId, `day:${date}`)
   const sent = (await env.DB.prepare('SELECT kind FROM push_log WHERE user_id = ? AND local_date = ?').bind(userId, date).all<{ kind: ReminderKind }>()).results.map((r) => r.kind)
 
