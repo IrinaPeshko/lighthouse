@@ -1,0 +1,269 @@
+import { useEffect, useMemo, useState } from 'react'
+import { BALANCE } from '../shared/domain/balance'
+import { addDays, diffDays, isoWeek, type LocalDate } from '../shared/domain/dates'
+import { isPlanned } from '../shared/domain/habit'
+import { shadowStats } from '../shared/domain/shadow'
+import {
+  dayId, markId, SETTINGS_ID, weekId,
+  type AutoRatingData, type DayData, type DayMode, type FocusData, type GoalData, type HabitData, type MarkData, type MarkKind, type Rec,
+  type SettingsData, type ShadowData, type TaskData, type ThoughtData, type UrgeData, type WeekData,
+} from '../shared/domain/types'
+import { computeWorld, type World } from '../shared/domain/world'
+import { settings, Store, todayDate, useStoreVersion } from './db/store'
+import { chime } from './feedback'
+import { FINDS } from './texts/ru'
+
+/** Сегодняшняя игровая дата; обновляется каждую минуту и при возвращении в приложение. */
+export function useToday(): LocalDate {
+  const [today, setToday] = useState(() => todayDate())
+  useEffect(() => {
+    const tick = () => setToday(todayDate())
+    const id = window.setInterval(tick, 60_000)
+    document.addEventListener('visibilitychange', tick)
+    return () => {
+      clearInterval(id)
+      document.removeEventListener('visibilitychange', tick)
+    }
+  }, [])
+  return today
+}
+
+export function useHour(): number {
+  const [h, setH] = useState(() => new Date().getHours() + new Date().getMinutes() / 60)
+  useEffect(() => {
+    const id = window.setInterval(() => setH(new Date().getHours() + new Date().getMinutes() / 60), 60_000)
+    return () => clearInterval(id)
+  }, [])
+  return h
+}
+
+export interface Game {
+  today: LocalDate
+  settings: SettingsData
+  world: World
+  habits: Rec<HabitData>[]
+  activeHabits: Rec<HabitData>[]
+  tasks: Rec<TaskData>[]
+  thoughts: Rec<ThoughtData>[]
+  goals: Rec<GoalData>[]
+  shadows: Rec<ShadowData>[]
+  urges: Rec<UrgeData>[]
+  weeks: Rec<WeekData>[]
+  ratings: Rec<AutoRatingData>[]
+  focus: Rec<FocusData>[]
+  day: DayData
+  marksToday: Map<string, MarkKind>
+}
+
+const FALLBACK: SettingsData = { dayStartHour: 4, sound: true, seed: 'seed', created: '2026-01-01', shadowSync: false, onboarded: false }
+
+export function useGame(): Game {
+  const version = useStoreVersion()
+  const today = useToday()
+  return useMemo(() => {
+    void version
+    const st = settings() ?? FALLBACK
+    const habits = Store.all<HabitData>('habit').sort((a, b) => a.data.created.localeCompare(b.data.created))
+    const marks = Store.all<MarkData>('mark')
+    const tasks = Store.all<TaskData>('task')
+    const urges = Store.all<UrgeData>('urge')
+    const weeks = Store.all<WeekData>('week')
+    const days = new Map<LocalDate, DayData>()
+    for (const d of Store.all<DayData>('day')) days.set(d.id.slice(4), d.data)
+    const world = computeWorld(
+      { settings: st, habits, marks: marks.map((m) => m.data), tasks, days, weeks: weeks.map((w) => w.data), urges: urges.map((u) => u.data) },
+      today,
+      FINDS.length,
+    )
+    const marksToday = new Map<string, MarkKind>()
+    for (const m of marks) if (m.data.date === today) marksToday.set(m.data.habitId, m.data.kind)
+    return {
+      today,
+      settings: st,
+      world,
+      habits,
+      activeHabits: habits.filter((h) => !h.data.released),
+      tasks,
+      thoughts: Store.all<ThoughtData>('thought').sort((a, b) => a.updatedAt - b.updatedAt),
+      goals: Store.all<GoalData>('goal').sort((a, b) => a.data.created.localeCompare(b.data.created)),
+      shadows: Store.all<ShadowData>('shadow').sort((a, b) => a.data.created.localeCompare(b.data.created)),
+      urges,
+      weeks: weeks.sort((a, b) => a.data.date.localeCompare(b.data.date)),
+      ratings: Store.all<AutoRatingData>('autoRating').sort((a, b) => a.data.date.localeCompare(b.data.date)),
+      focus: Store.all<FocusData>('focus'),
+      day: days.get(today) ?? {},
+      marksToday,
+    }
+  }, [version, today])
+}
+
+// ——— Производные выборки ———
+
+export function todayTasks(g: Game) {
+  const list = g.tasks.filter((t) => t.data.date === g.today || (t.data.done && t.data.doneDate === g.today && t.data.date !== null))
+  const main = list.find((t) => t.data.main)
+  const small = list.filter((t) => !t.data.main).sort((a, b) => a.data.created.localeCompare(b.data.created) || a.updatedAt - b.updatedAt)
+  return { main, small }
+}
+
+export function plannedHabits(g: Game) {
+  return g.activeHabits.filter((h) => isPlanned(h.data, g.today) || g.marksToday.has(h.id))
+}
+
+/** Незавершённые дела прошлых дней: сами на завтра не переезжают, решаем про каждое. */
+export function leftovers(g: Game) {
+  return g.tasks.filter((t) => !t.data.done && t.data.date !== null && t.data.date < g.today)
+}
+
+export function inboxTasks(g: Game) {
+  return g.tasks.filter((t) => !t.data.done && t.data.date === null && !t.data.goalId)
+}
+
+export function goalSteps(g: Game, goalId: string, chapter?: number) {
+  return g.tasks
+    .filter((t) => t.data.goalId === goalId && (chapter === undefined || t.data.chapter === chapter))
+    .sort((a, b) => a.data.created.localeCompare(b.data.created) || a.updatedAt - b.updatedAt)
+}
+
+export function goalChapter(g: Game, goal: Rec<GoalData>) {
+  const n = goal.data.chapters.length
+  const steps = goalSteps(g, goal.id, n)
+  const done = steps.filter((s) => s.data.done).length
+  const lastStep = goalSteps(g, goal.id).filter((s) => s.data.doneDate).map((s) => s.data.doneDate as string).sort().at(-1)
+  const quietSince = lastStep ?? goal.data.created
+  const quiet =
+    goal.data.status === 'active' &&
+    diffDays(g.today, quietSince) >= BALANCE.goalQuietDays &&
+    (!goal.data.askedQuiet || diffDays(g.today, goal.data.askedQuiet) >= BALANCE.goalQuietDays)
+  return { n, title: goal.data.chapters[n - 1] ?? 'Глава 1', steps, done, left: steps.length - done, complete: steps.length > 0 && done === steps.length, quiet }
+}
+
+export function chaptersDone(g: Game): number {
+  let n = 0
+  for (const goal of g.goals) {
+    n += Math.max(0, goal.data.chapters.length - 1)
+    if (goal.data.status === 'done' || goalChapter(g, goal).complete) n++
+  }
+  return n
+}
+
+export function diaryUnlocked(g: Game): number {
+  return Math.min(12, g.world.level.level + chaptersDone(g))
+}
+
+export function shadowInfo(g: Game, sh: Rec<ShadowData>) {
+  const urges = g.urges.filter((u) => u.data.shadowId === sh.id).map((u) => u.data)
+  return shadowStats(sh.data, urges, g.today)
+}
+
+/** Пауза: последний активный день был раньше позавчера, а сегодня ещё ничего не сделано. */
+export function isReturning(g: Game): boolean {
+  const last = g.world.lastActive
+  if (!last || last === g.today) return false
+  return diffDays(g.today, last) > BALANCE.pauseDays && !g.world.light.get(g.today)?.active
+}
+
+export function weekKey(g: Game) {
+  return isoWeek(g.today)
+}
+
+// ——— Действия ———
+
+export const Act = {
+  async ensureSettings(today: LocalDate) {
+    if (settings()) return
+    await Store.put<SettingsData>('settings', { ...FALLBACK, seed: crypto.randomUUID(), created: today }, SETTINGS_ID)
+  },
+
+  setSettings: (part: Partial<SettingsData>) => Store.put('settings', part, SETTINGS_ID),
+
+  setDay: (date: LocalDate, part: Partial<DayData>) => Store.put('day', part, dayId(date)),
+
+  setMode: (date: LocalDate, mode: DayMode) => Store.put('day', { mode }, dayId(date)),
+
+  async setMark(habitId: string, date: LocalDate, kind: MarkKind | null) {
+    const id = markId(habitId, date)
+    if (kind === null) return Store.remove(id)
+    await Store.put<MarkData>('mark', { habitId, date, kind }, id)
+  },
+
+  /** Одно касание: минимум; второе — полная версия (если есть); третье снимает отметку. */
+  async tapHabit(g: Game, h: Rec<HabitData>, mode: DayMode) {
+    const cur = g.marksToday.get(h.id)
+    const hasFull = !!h.data.full?.trim()
+    let next: MarkKind | null
+    if (!cur) next = mode === 'full' && hasFull ? 'full' : 'min'
+    else if (cur === 'min' && hasFull && mode !== 'fog') next = 'full'
+    else next = null
+    await Act.setMark(h.id, g.today, next)
+    if (next) chime(next === 'min')
+  },
+
+  async addTask(data: Omit<TaskData, 'created'> & { created?: LocalDate }) {
+    return Store.put<TaskData>('task', { created: data.created ?? todayDate(), ...data })
+  },
+
+  async toggleTask(t: Rec<TaskData>, today: LocalDate) {
+    const done = !t.data.done
+    const date = t.data.date ?? (done ? today : null)
+    await Store.patch<TaskData>(t.id, { done, doneDate: done ? today : undefined, date })
+    if (done) chime()
+  },
+
+  /** Сделать главным: прежнее главное становится малым делом. */
+  async makeMain(g: Game, id: string) {
+    const { main } = todayTasks(g)
+    if (main && main.id !== id) await Store.patch<TaskData>(main.id, { main: false })
+    await Store.patch<TaskData>(id, { main: true, date: g.today })
+  },
+
+  moveTask: (id: string, date: LocalDate | null, later = false) => Store.patch<TaskData>(id, { date, later, main: false }),
+
+  removeTask: (id: string) => Store.remove(id),
+
+  addThought: (text: string) => Store.put<ThoughtData>('thought', { text: text.trim(), created: todayDate() }),
+
+  async thoughtToTask(th: Rec<ThoughtData>, data: Partial<TaskData>) {
+    await Act.addTask({ title: th.data.text, date: null, ...data })
+    await Store.remove(th.id)
+  },
+
+  saveHabit: (data: HabitData, id?: string) => Store.put<HabitData>('habit', data, id),
+
+  saveGoal: (data: GoalData, id?: string) => Store.put<GoalData>('goal', data, id),
+
+  saveShadow: (data: ShadowData, id?: string) => Store.put<ShadowData>('shadow', data, id),
+
+  async logUrge(data: Omit<UrgeData, 'time' | 'date'> & { date?: LocalDate }) {
+    return Store.put<UrgeData>('urge', { date: todayDate(), time: Date.now(), ...data })
+  },
+
+  rate: (habitId: string, date: LocalDate, value: number) => Store.put<AutoRatingData>('autoRating', { habitId, date, value }),
+
+  logFocus: (data: FocusData) => Store.put<FocusData>('focus', data),
+
+  saveWeek: (g: Game, data: Omit<WeekData, 'date'>) => Store.put<WeekData>('week', { date: g.today, ...data }, weekId(isoWeek(g.today))),
+
+  /** После паузы: все старые дела одним касанием уходят в Трюм. */
+  async oldToInbox(g: Game) {
+    for (const t of leftovers(g)) await Store.patch<TaskData>(t.id, { date: null, main: false })
+  },
+
+  async demoIfEmpty(today: LocalDate) {
+    if (Store.all('habit').length) return
+    const created = addDays(today, -20)
+    await Store.put<Partial<SettingsData>>('settings', { created, onboarded: true }, SETTINGS_ID)
+    const id = await Act.saveHabit({ name: 'Растяжка', anchor: 'После утреннего кофе', mini: '1 минута растяжки', full: '10 минут', created, schedule: [{ from: created, days: [0, 1, 2, 3, 4, 5, 6] }], why: 'Чтобы не болела спина' })
+    const id2 = await Act.saveHabit({ name: 'Чтение', anchor: 'Когда лёг в кровать', mini: 'Одна страница', created, schedule: [{ from: created, days: [0, 1, 2, 3, 4] }] })
+    for (let i = 20; i >= 1; i--) {
+      const d = addDays(today, -i)
+      if (i % 4) await Act.setMark(id, d, i % 3 ? 'full' : 'min')
+      if (i % 5) await Act.setMark(id2, d, 'min')
+    }
+    await Act.addTask({ title: 'Созвон на испанском, 15 минут', firstMove: 'Открыть ссылку на звонок', date: today, main: true, time: '18:30' })
+    await Act.addTask({ title: 'Продлить страховку', firstMove: 'Найти номер полиса', date: today })
+    await Act.addThought('Купить подарок маме')
+  },
+}
+
+export const dayMode = (g: Game): DayMode => g.day.mode ?? 'normal'
