@@ -3,6 +3,9 @@
   "name": "mayak",
   "main": "worker/index.ts",
   "compatibility_date": "2026-12-01",
+  // Адрес https://mayak.<поддомен>.workers.dev. Предпросмотр версий выключен: данные только по основному адресу.
+  "workers_dev": true,
+  "preview_urls": false,
   "assets": {
     "directory": "./dist",
     "not_found_handling": "single-page-application",
