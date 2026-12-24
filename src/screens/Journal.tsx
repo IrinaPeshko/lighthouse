@@ -125,6 +125,8 @@ export function Journal({ g }: { g: Game }) {
         )}
       </section>
 
+      <HeadTrend g={g} />
+
       <section className="card">
         <h2>Что мне помогает</h2>
         <Insights g={g} />
@@ -147,6 +149,25 @@ export function Journal({ g }: { g: Game }) {
         </section>
       )}
     </div>
+  )
+}
+
+/** Вечерняя оценка «голова свободна»: эта неделя против прошлой. */
+function HeadTrend({ g }: { g: Game }) {
+  const avg = (from: number, to: number) => {
+    const v = Array.from({ length: to - from }, (_, i) => g.days.get(addDays(g.today, -(from + i)))?.headFree).filter((x): x is number => !!x)
+    return v.length ? { mean: v.reduce((a, b) => a + b, 0) / v.length, n: v.length } : null
+  }
+  const now = avg(0, 7)
+  const before = avg(7, 14)
+  if (!now) return null
+  return (
+    <section className="card">
+      <h2>Голова свободна</h2>
+      <p className="stats">
+        Среднее за 7 дней: {now.mean.toFixed(1)} из 5 ({now.n} вечеров){before ? ` · неделей раньше: ${before.mean.toFixed(1)}` : ''}
+      </p>
+    </section>
   )
 }
 

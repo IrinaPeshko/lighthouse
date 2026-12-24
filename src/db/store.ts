@@ -71,9 +71,12 @@ export const Store = {
     return [...records.values()]
   },
 
-  /** Создать или заменить запись целиком. Для дней и настроек меняются только переданные поля. */
-  async put<T extends object>(type: RecType, data: T, id: string = rid()): Promise<string> {
-    const now = stamp()
+  /**
+   * Создать или заменить запись целиком. Для дней и настроек меняются только переданные поля.
+   * weak — значения по умолчанию: при слиянии уступают любым настоящим.
+   */
+  async put<T extends object>(type: RecType, data: T, id: string = rid(), weak = false): Promise<string> {
+    const now = weak ? 1 : stamp()
     const prev = records.get(id)
     let next: object = data
     if (FIELD_MERGE_TYPES.includes(type)) {

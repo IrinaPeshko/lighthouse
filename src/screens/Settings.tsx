@@ -6,7 +6,7 @@ import { Act, type Game } from '../model'
 import { nav } from '../nav'
 import { Sync, useSync } from '../sync/sync'
 
-function Account() {
+export function Account() {
   const sync = useSync()
   const [email, setEmail] = useState('')
   const [code, setCode] = useState('')

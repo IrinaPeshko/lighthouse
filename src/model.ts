@@ -52,6 +52,7 @@ export interface Game {
   ratings: Rec<AutoRatingData>[]
   focus: Rec<FocusData>[]
   day: DayData
+  days: Map<LocalDate, DayData>
   marksToday: Map<string, MarkKind>
 }
 
@@ -92,6 +93,7 @@ export function useGame(): Game {
       ratings: Store.all<AutoRatingData>('autoRating').sort((a, b) => a.data.date.localeCompare(b.data.date)),
       focus: Store.all<FocusData>('focus'),
       day: days.get(today) ?? {},
+      days,
       marksToday,
     }
   }, [version, today])
@@ -172,7 +174,8 @@ export function weekKey(g: Game) {
 export const Act = {
   async ensureSettings(today: LocalDate) {
     if (settings()) return
-    await Store.put<SettingsData>('settings', { ...FALLBACK, seed: crypto.randomUUID(), created: today }, SETTINGS_ID)
+    // Слабые значения: при входе со второго устройства победят настройки с сервера.
+    await Store.put<SettingsData>('settings', { ...FALLBACK, seed: crypto.randomUUID(), created: today }, SETTINGS_ID, true)
   },
 
   setSettings: (part: Partial<SettingsData>) => Store.put('settings', part, SETTINGS_ID),

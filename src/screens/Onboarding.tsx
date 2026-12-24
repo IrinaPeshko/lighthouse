@@ -3,13 +3,13 @@ import { Field } from '../components/ui'
 import { chime } from '../feedback'
 import { Act, type Game } from '../model'
 import { Scene } from '../scene/Scene'
-import { Backup } from './Settings'
+import { Account, Backup } from './Settings'
 
 type Path = 'new' | 'stop' | 'clear'
 
 /** Первый вход: без регистрации и анкет, до первого действия не больше трёх минут. */
 export function Onboarding({ g }: { g: Game }) {
-  const [path, setPath] = useState<Path | 'import'>()
+  const [path, setPath] = useState<Path | 'import' | 'login'>()
   const [a, setA] = useState('')
   const [b, setB] = useState('')
   const [thoughts, setThoughts] = useState(['', '', '', '', ''])
@@ -60,6 +60,7 @@ export function Onboarding({ g }: { g: Game }) {
             <button className="btn block big left" onClick={() => setPath('stop')}>Перестать делать старое<small>Одна привычка, от которой хочется уйти</small></button>
             <button className="btn block big left" onClick={() => setPath('clear')}>Разгрузить голову<small>Пять мыслей в Трюм</small></button>
           </div>
+          <button className="quiet-link" onClick={() => setPath('login')}>У меня уже есть остров на другом устройстве</button>
           <button className="quiet-link" onClick={() => setPath('import')}>У меня есть копия прогресса из прежней игры</button>
         </>
       )}
@@ -91,7 +92,14 @@ export function Onboarding({ g }: { g: Game }) {
           <Backup onDone={() => void finish()} />
         </>
       )}
-      {path && path !== 'import' && (
+      {path === 'login' && (
+        <>
+          <h1>Вход</h1>
+          <Account />
+          <p className="hint">После входа остров загрузится сам.</p>
+        </>
+      )}
+      {path && path !== 'import' && path !== 'login' && (
         <button className="btn primary block" disabled={path === 'clear' ? !thoughts.some((t) => t.trim()) : path === 'new' ? !a.trim() || !b.trim() : !a.trim()} onClick={save}>Дальше</button>
       )}
       {path && <button className="btn ghost block" onClick={() => setPath(undefined)}>Назад</button>}
