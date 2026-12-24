@@ -2,7 +2,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { BALANCE } from '../shared/domain/balance'
 import { addDays, diffDays, isoWeek, type LocalDate } from '../shared/domain/dates'
 import { isPlanned } from '../shared/domain/habit'
+import { seasonOf } from '../shared/domain/seasons'
 import { shadowStats } from '../shared/domain/shadow'
+import { isUnlocked, unlockedToday, type Feature } from '../shared/domain/unlock'
 import {
   dayId, markId, SETTINGS_ID, weekId,
   type AutoRatingData, type DayData, type DayMode, type FocusData, type GoalData, type HabitData, type MarkData, type MarkKind, type Rec,
@@ -11,7 +13,7 @@ import {
 import { computeWorld, type World } from '../shared/domain/world'
 import { settings, Store, todayDate, useStoreVersion } from './db/store'
 import { chime } from './feedback'
-import { FINDS } from './texts/ru'
+import { FINDS, SEASONS } from './texts/ru'
 
 /** Сегодняшняя игровая дата; обновляется каждую минуту и при возвращении в приложение. */
 export function useToday(): LocalDate {
@@ -165,6 +167,24 @@ export function isReturning(g: Game): boolean {
   return diffDays(g.today, last) > BALANCE.pauseDays && !g.world.light.get(g.today)?.active
 }
 
+/** Открыт ли раздел: в первую неделю разделы открываются постепенно, раньше — вручную. */
+export function unlocked(g: Game, f: Feature): boolean {
+  return isUnlocked(f, g.settings.created, g.today, g.settings.unlocked, g.settings.firstPath)
+}
+
+export function newToday(g: Game): Feature[] {
+  return unlockedToday(g.settings.created, g.today).filter((f) => !(g.settings.unlocked ?? []).includes(f))
+}
+
+export function season(g: Game) {
+  const start = g.settings.seasonStart ?? g.settings.created
+  const info = seasonOf(start, g.today)
+  // Новый сезон назначен на понедельник: до него идёт прежний.
+  const pending = g.today < start ? start : undefined
+  const n = Math.max(0, (g.settings.seasonN ?? 0) + info.index - (pending ? 1 : 0))
+  return { ...info, n, pending, ...(SEASONS[n % SEASONS.length] ?? SEASONS[0]!) }
+}
+
 export function weekKey(g: Game) {
   return isoWeek(g.today)
 }
@@ -179,6 +199,12 @@ export const Act = {
   },
 
   setSettings: (part: Partial<SettingsData>) => Store.put('settings', part, SETTINGS_ID),
+
+  unlock: (g: Game, f: Feature) => Store.put<Partial<SettingsData>>('settings', { unlocked: [...new Set([...(g.settings.unlocked ?? []), f])] }, SETTINGS_ID),
+
+  /** Новый сезон: с ближайшего понедельника или сразу. Свет и уровни сохраняются. */
+  newSeason: (g: Game, start: LocalDate) =>
+    Store.put<Partial<SettingsData>>('settings', { seasonStart: start, seasonN: season(g).n + 1 }, SETTINGS_ID),
 
   setDay: (date: LocalDate, part: Partial<DayData>) => Store.put('day', part, dayId(date)),
 

@@ -4,7 +4,7 @@ import { addDays, diffDays } from '../../shared/domain/dates'
 import type { Rec, TaskData, ThoughtData } from '../../shared/domain/types'
 import { Store } from '../db/store'
 import { chime } from '../feedback'
-import { Act, dayMode, inboxTasks, leftovers, todayTasks, type Game } from '../model'
+import { Act, dayMode, inboxTasks, leftovers, todayTasks, unlocked, type Game } from '../model'
 import { nav } from '../nav'
 import { DISTRACTIONS, FOX, OBSTACLES, type Obstacle } from '../texts/ru'
 import { Chips, Empty, Field, Icon, Sheet } from './ui'
@@ -35,7 +35,11 @@ export function InboxSheet({ g }: { g: Game }) {
             {g.thoughts.slice(-6).reverse().map((t) => <li key={t.id}>{t.data.text}</li>)}
           </ul>
           <div className="row wrap">
-            <button className="btn primary" onClick={() => nav.open({ kind: 'sort' })}>Разобрать по одной</button>
+            {unlocked(g, 'sort') ? (
+              <button className="btn primary" onClick={() => nav.open({ kind: 'sort' })}>Разобрать по одной</button>
+            ) : (
+              <button className="btn" onClick={async () => { await Act.unlock(g, 'sort'); nav.open({ kind: 'sort' }) }}>Разобрать сейчас (разбор откроется на 3-й день)</button>
+            )}
             {old.length > 0 && (
               <button className="btn ghost" onClick={async () => { for (const t of old) await Store.remove(t.id); nav.toast(`Отпустили: ${old.length}`) }}>
                 Отпустить старше месяца ({old.length})
@@ -171,10 +175,10 @@ export function TaskSheet({ g, id, main, date, goalId }: { g: Game; id?: string;
       {t && (
         <div className="row wrap actions">
           {!t.data.main && <button className="btn" onClick={() => { void Act.makeMain(g, t.id); nav.close() }}>Сделать главным</button>}
-          <button className="btn" onClick={() => { nav.overlay({ kind: 'focus', taskId: t.id, minutes: 25 }) }}>Фокус</button>
+          {unlocked(g, 'focus') && <button className="btn" onClick={() => { nav.overlay({ kind: 'focus', taskId: t.id, minutes: 25 }) }}>Фокус</button>}
           <button className="btn" onClick={() => { void Act.moveTask(t.id, addDays(g.today, 1)); nav.close() }}>На завтра</button>
           <button className="btn" onClick={() => { void Act.moveTask(t.id, null); nav.close() }}>В Трюм</button>
-          <button className="btn ghost" onClick={() => nav.open({ kind: 'helper', taskId: t.id })}>Не могу начать</button>
+          {unlocked(g, 'focus') && <button className="btn ghost" onClick={() => nav.open({ kind: 'helper', taskId: t.id })}>Не могу начать</button>}
           <button className="btn ghost" onClick={() => { void Act.removeTask(t.id); nav.close() }}>Убрать</button>
         </div>
       )}

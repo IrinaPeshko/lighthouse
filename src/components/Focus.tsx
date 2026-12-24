@@ -3,6 +3,7 @@ import type { TaskData } from '../../shared/domain/types'
 import { chime } from '../feedback'
 import { Act, type Game } from '../model'
 import { nav } from '../nav'
+import { SeaToggle } from './SeaToggle'
 
 const KEY = 'mayak.focus'
 
@@ -81,6 +82,7 @@ export function FocusOverlay({ g, taskId, minutes: initial }: { g: Game; taskId?
         </g>
         <circle cx="100" cy="100" r="6" fill="#F5B84B" />
       </svg>
+      <SeaToggle />
       <p className="focus-task">{task?.data.title ?? 'Фокус'}</p>
       {task?.data.firstMove && phase === 'focus' && <p className="wave-text">Первое движение: {task.data.firstMove}</p>}
       {task?.data.companion && <p className="wave-text soft">Спутник: {task.data.companion}</p>}

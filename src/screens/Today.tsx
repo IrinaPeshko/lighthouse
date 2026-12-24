@@ -4,10 +4,11 @@ import { addDays } from '../../shared/domain/dates'
 import type { DayMode, HabitData, Rec, TaskData } from '../../shared/domain/types'
 import { Chips, Icon } from '../components/ui'
 import { Store } from '../db/store'
-import { Act, dayMode, isReturning, leftovers, plannedHabits, todayTasks, useHour, type Game } from '../model'
+import { Act, dayMode, isReturning, leftovers, newToday, plannedHabits, season, todayTasks, unlocked, useHour, type Game } from '../model'
 import { nav } from '../nav'
 import { SceneFor } from '../scene/SceneFor'
-import { FOX, MODES } from '../texts/ru'
+import { FOX, MODES, UNLOCK_TEXT } from '../texts/ru'
+import { nextFreshStart } from '../../shared/domain/seasons'
 
 const pick = (list: string[], seed: string) => list[seed.split('').reduce((s, c) => s + c.charCodeAt(0), 0) % list.length] ?? ''
 
@@ -41,7 +42,8 @@ export function Today({ g }: { g: Game }) {
   const returning = isReturning(g)
   const old = leftovers(g)
   const showMorning = !g.day.morning && !returning && hour >= 4 && hour < 15 && !g.day.scroll
-  const showEvening = !g.day.scroll && (hour >= 18 || hour < 4)
+  const showEvening = unlocked(g, 'evening') && !g.day.scroll && (hour >= 18 || hour < 4)
+  const fresh = newToday(g)
 
   return (
     <div className="today">
@@ -54,6 +56,12 @@ export function Today({ g }: { g: Game }) {
       </section>
 
       <section className="today-list">
+        {fresh.length > 0 && (
+          <div className="card note">
+            <p><span className="fox-name">Фонарь:</span> Сегодня на острове открылось новое: {fresh.map((f) => UNLOCK_TEXT[f]?.title).join(', ')}.</p>
+            <p className="hint">{fresh.map((f) => UNLOCK_TEXT[f]?.text).join(' ')}</p>
+          </div>
+        )}
         {showMorning && <MorningCard g={g} />}
         {showEvening && (
           <button className="card ritual" onClick={() => nav.open({ kind: 'evening' })}>
@@ -131,11 +139,13 @@ function NowCard({ g, main, small, habits }: { g: Game; main?: Rec<TaskData>; sm
         <p className="now-title">{task.data.title}</p>
         <p className="now-move">{task.data.firstMove ? `Первое движение: ${task.data.firstMove}` : 'С чего начнёте в первые 2 минуты?'}</p>
         <div className="row">
-          <button className="btn primary" onClick={() => nav.overlay({ kind: 'focus', taskId: task.id, minutes: mode === 'fog' ? 10 : 25 })}>
-            <Icon name="play" size={18} /> Начать
-          </button>
-          <button className="btn" onClick={() => Act.toggleTask(task, g.today)}>Готово</button>
-          <button className="btn ghost" onClick={() => nav.open({ kind: 'helper', taskId: task.id })}>Не могу начать</button>
+          {unlocked(g, 'focus') && (
+            <button className="btn primary" onClick={() => nav.overlay({ kind: 'focus', taskId: task.id, minutes: mode === 'fog' ? 10 : 25 })}>
+              <Icon name="play" size={18} /> Начать
+            </button>
+          )}
+          <button className={`btn${unlocked(g, 'focus') ? '' : ' primary'}`} onClick={() => Act.toggleTask(task, g.today)}>Готово</button>
+          {unlocked(g, 'focus') && <button className="btn ghost" onClick={() => nav.open({ kind: 'helper', taskId: task.id })}>Не могу начать</button>}
         </div>
       </div>
     )
@@ -150,7 +160,7 @@ function NowCard({ g, main, small, habits }: { g: Game; main?: Rec<TaskData>; sm
         <button className="btn primary" onClick={() => Act.tapHabit(g, h, mode)}>
           <Icon name="check" size={18} /> {mode === 'full' && h.data.full ? 'Сделал полностью' : 'Сделал минимум'}
         </button>
-        <button className="btn ghost" onClick={() => nav.open({ kind: 'helper' })}>Не могу начать</button>
+        {unlocked(g, 'focus') && <button className="btn ghost" onClick={() => nav.open({ kind: 'helper' })}>Не могу начать</button>}
       </div>
     </div>
   )
@@ -168,6 +178,11 @@ function ReturnCard({ g }: { g: Game }) {
           <button className="btn primary" onClick={() => setDone(false)}>Продолжить</button>
           <button className="btn" onClick={() => Act.setMode(g.today, 'fog')}>Уменьшить нагрузку</button>
           {leftovers(g).length > 0 && <button className="btn" onClick={() => Act.oldToInbox(g)}>Старые дела — в Трюм</button>}
+          {!season(g).pending && (
+            <button className="btn" onClick={async () => { const start = nextFreshStart(g.today); await Act.newSeason(g, start); nav.toast(start === g.today ? 'Новый сезон начался.' : 'Новый сезон начнётся в понедельник.') }}>
+              Начать новый сезон
+            </button>
+          )}
         </div>
       </div>
     )

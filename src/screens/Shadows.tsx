@@ -7,6 +7,7 @@ import { Store } from '../db/store'
 import { chime } from '../feedback'
 import { Act, shadowInfo, type Game } from '../model'
 import { nav } from '../nav'
+import { SeaToggle } from '../components/SeaToggle'
 import { BARRIERS, URGE_CHIPS } from '../texts/ru'
 
 function Doctor() {
@@ -221,6 +222,7 @@ export function WaveOverlay({ g, shadowId }: { g: Game; shadowId: string }) {
   return (
     <div className="overlay wave" role="dialog" aria-modal="true" aria-label="Волна">
       <div className="breath" aria-hidden="true"><span /></div>
+      <SeaToggle />
       <p className="breath-hint">Вдох — пока круг растёт. Выдох — пока уменьшается.</p>
       <p className="timer" aria-live="off">{mm}:{ss}</p>
       {s?.data.subThen && <p className="wave-text">Ваша замена: {s.data.subThen}</p>}

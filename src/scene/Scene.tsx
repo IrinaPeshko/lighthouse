@@ -1,4 +1,5 @@
 import { memo } from 'react'
+import type { Weather } from '../../shared/domain/seasons'
 
 export interface SceneProps {
   hour: number
@@ -11,6 +12,8 @@ export interface SceneProps {
   islands: number[]
   finds: number
   compact?: boolean
+  weather?: Weather
+  tint?: string
 }
 
 type Phase = 'dawn' | 'day' | 'dusk' | 'night'
@@ -66,7 +69,7 @@ function Tree({ x, y, stage, color }: { x: number; y: number; stage: number; col
 }
 
 /** Остров с маяком. Состояние передаётся формой и подписью рядом, а не только цветом. */
-export const Scene = memo(function Scene({ hour, beam, lit, level, trees, fog, islands, finds, compact }: SceneProps) {
+export const Scene = memo(function Scene({ hour, beam, lit, level, trees, fog, islands, finds, compact, weather = 'clear', tint }: SceneProps) {
   const phase = phaseOf(hour)
   const [s1, s2, s3] = SKY[phase]
   const [w1, w2] = SEA[phase]
@@ -115,6 +118,22 @@ export const Scene = memo(function Scene({ hour, beam, lit, level, trees, fog, i
       {phase === 'dawn' && <circle cx="60" cy="118" r="18" fill="#F7D9A8" opacity=".85" />}
       {phase === 'dusk' && <circle cx="345" cy="112" r="17" fill="#F0B48A" opacity=".8" />}
       {phase === 'night' && <path d="M335 30a12 12 0 1 0 10 18a10 10 0 1 1-10-18z" fill="#F3EDE0" opacity=".85" />}
+
+      {tint && <rect width="400" height="120" fill={tint} opacity=".08" />}
+      {weather === 'wind' && (
+        <g className="clouds" fill={dark ? '#2A3A52' : '#F3EDE0'} opacity={dark ? 0.7 : 0.75}>
+          <g className="c1"><ellipse cx="80" cy="40" rx="34" ry="9" /><ellipse cx="100" cy="34" rx="20" ry="9" /></g>
+          <g className="c2"><ellipse cx="260" cy="60" rx="40" ry="8" /><ellipse cx="240" cy="55" rx="18" ry="8" /></g>
+          <g className="c1"><ellipse cx="350" cy="28" rx="26" ry="7" /></g>
+        </g>
+      )}
+      {weather === 'stars' && dark && (
+        <g className="shooting" stroke="#F3EDE0" strokeWidth="1" strokeLinecap="round">
+          <path className="s1" d="M60 20l24 10" />
+          <path className="s2" d="M250 15l28 12" />
+        </g>
+      )}
+      {weather === 'rain' && <rect width="400" height="230" fill="#22384F" opacity=".12" />}
 
       {/* Острова целей на горизонте: проявляются из тумана по главам */}
       {islands.slice(0, 3).map((p, i) => {
@@ -220,6 +239,19 @@ export const Scene = memo(function Scene({ hour, beam, lit, level, trees, fog, i
           <ellipse cx="80" cy="170" rx="120" ry="18" fill="#A9B8C6" opacity=".55" />
           <ellipse cx="330" cy="150" rx="110" ry="16" fill="#A9B8C6" opacity=".45" />
           <ellipse cx="200" cy="200" rx="160" ry="14" fill="#C6D0D9" opacity=".4" />
+        </g>
+      )}
+      {weather === 'mist' && (
+        <g className="mist" fill="#F3EDE0" opacity={dark ? 0.12 : 0.35}>
+          <rect x="-20" y="112" width="440" height="10" rx="5" />
+          <rect x="-40" y="128" width="300" height="6" rx="3" />
+        </g>
+      )}
+      {weather === 'rain' && (
+        <g className="rain" stroke={dark ? '#7F9CC4' : '#E8EEF0'} strokeWidth=".8" opacity=".55">
+          {Array.from({ length: 36 }, (_, i) => (
+            <path key={i} d={`M${(i * 37) % 410} ${(i * 53) % 200}l-4 12`} style={{ animationDelay: `${(i % 6) * 0.15}s` }} />
+          ))}
         </g>
       )}
     </svg>

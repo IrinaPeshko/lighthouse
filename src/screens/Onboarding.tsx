@@ -17,6 +17,7 @@ export function Onboarding({ g }: { g: Game }) {
   const finish = () => Act.setSettings({ onboarded: true })
 
   const save = async () => {
+    if (path === 'new' || path === 'stop' || path === 'clear') await Act.setSettings({ firstPath: path })
     if (path === 'new') {
       const id = await Act.saveHabit({ name: b.trim(), anchor: a.trim(), mini: b.trim(), created: g.today, schedule: [{ from: g.today, days: [0, 1, 2, 3, 4, 5, 6] }] })
       void id

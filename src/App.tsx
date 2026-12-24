@@ -3,7 +3,8 @@ import { DaySheetsHost } from './components/SheetsHost'
 import { InstallHint } from './components/InstallHint'
 import { Icon } from './components/ui'
 import { FocusOverlay } from './components/Focus'
-import { Act, useGame } from './model'
+import { Locked } from './components/Locked'
+import { Act, unlocked, useGame } from './model'
 import { nav, useNav, type Tab } from './nav'
 import { Garden } from './screens/Garden'
 import { Journal } from './screens/Journal'
@@ -58,7 +59,7 @@ export function App({ update }: { update: (() => void) | null }) {
           <Icon name="flame" size={20} /> Маяк
         </div>
         {TABS.map((t) => (
-          <button key={t.id} className={`tab${tab === t.id ? ' on' : ''}`} aria-current={tab === t.id ? 'page' : undefined} onClick={() => nav.tab(t.id)}>
+          <button key={t.id} className={`tab${tab === t.id ? ' on' : ''}${t.id !== 'today' && t.id !== 'garden' && !unlocked(g, t.id) ? ' soon' : ''}`} aria-current={tab === t.id ? 'page' : undefined} onClick={() => nav.tab(t.id)}>
             <Icon name={t.icon} />
             <span>{t.label}</span>
           </button>
@@ -88,10 +89,10 @@ export function App({ update }: { update: (() => void) | null }) {
           </div>
         )}
         {tab === 'today' && <Today g={g} />}
-        {tab === 'map' && <MapScreen g={g} />}
+        {tab === 'map' && (unlocked(g, 'map') ? <MapScreen g={g} /> : <Locked g={g} f="map" />)}
         {tab === 'garden' && <Garden g={g} />}
-        {tab === 'shadows' && <Shadows g={g} />}
-        {tab === 'journal' && <Journal g={g} />}
+        {tab === 'shadows' && (unlocked(g, 'shadows') ? <Shadows g={g} /> : <Locked g={g} f="shadows" />)}
+        {tab === 'journal' && (unlocked(g, 'journal') ? <Journal g={g} /> : <Locked g={g} f="journal" />)}
       </main>
 
       <button className="fab" onClick={() => nav.open({ kind: 'inbox' })} aria-label="Трюм: записать мысль">

@@ -3,7 +3,8 @@ import { addDays, diffDays, isoWeek, weekday, weekStart } from '../../shared/dom
 import { weekId, type WeekData } from '../../shared/domain/types'
 import { Empty, Field, Meter, Sheet } from '../components/ui'
 import { chime } from '../feedback'
-import { Act, chaptersDone, diaryUnlocked, shadowInfo, type Game } from '../model'
+import { nextFreshStart, SEASON_WEEKS } from '../../shared/domain/seasons'
+import { Act, chaptersDone, diaryUnlocked, season, shadowInfo, type Game } from '../model'
 import { nav } from '../nav'
 import { CHECK_QUESTIONS, DIARY, FINDS, WEEK_QUESTIONS } from '../texts/ru'
 
@@ -84,6 +85,8 @@ export function Journal({ g }: { g: Game }) {
         <p className="hint">Свет показывает вложенный труд и никогда не сгорает. Новые уровни добавляют острову дом, причал, мельницу и другое.</p>
       </section>
 
+      <SeasonCard g={g} />
+
       <section className="card">
         <h2>Летопись недели</h2>
         <p className="stats">Активных дней {sum.active} из {sum.days} · привычек отмечено {sum.marks} из {sum.planned} · дел сделано {sum.done} · света {sum.light}</p>
@@ -149,6 +152,23 @@ export function Journal({ g }: { g: Game }) {
         </section>
       )}
     </div>
+  )
+}
+
+function SeasonCard({ g }: { g: Game }) {
+  const s = season(g)
+  const start = nextFreshStart(g.today)
+  return (
+    <section className="card">
+      <h2>{s.name}</h2>
+      <p className="if-then">{s.line}</p>
+      <Meter value={(s.week - 1) / SEASON_WEEKS} label={`Неделя ${s.week} из ${SEASON_WEEKS}`} />
+      <p className="stats">Неделя {s.week} из {SEASON_WEEKS} · сезон {s.n + 1}{s.pending ? ` · новый сезон начнётся ${s.pending}` : ''}</p>
+      {!s.pending && s.week >= SEASON_WEEKS && (
+        <button className="btn" onClick={() => Act.newSeason(g, start)}>Начать новый сезон {start === g.today ? 'сегодня' : 'с понедельника'}</button>
+      )}
+      <p className="hint">Сезон — это новая погода и палитра острова. Свет, уровни и деревья остаются.</p>
+    </section>
   )
 }
 

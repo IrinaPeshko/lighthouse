@@ -1,5 +1,5 @@
 import { BALANCE } from '../../shared/domain/balance'
-import { goalChapter, shadowInfo, type Game } from '../model'
+import { goalChapter, season, shadowInfo, type Game } from '../model'
 import { Scene } from './Scene'
 
 /** Сцена, собранная из состояния игры. */
@@ -29,6 +29,8 @@ export function SceneFor({ g, hour, compact }: { g: Game; hour: number; compact?
       islands={islands}
       finds={g.world.finds.length}
       compact={compact}
+      weather={season(g).weather}
+      tint={season(g).tint}
     />
   )
 }

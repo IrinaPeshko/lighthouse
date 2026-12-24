@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { Reminders } from '../components/Reminders'
 import { Chips, Field, Sheet } from '../components/ui'
 import { downloadBackup, exportBackup, importBackup } from '../db/backup'
 import { Store } from '../db/store'
@@ -99,6 +100,9 @@ export function SettingsSheet({ g }: { g: Game }) {
     <Sheet title="Настройки" wide>
       <h3 className="list-title">Вход и синхронизация</h3>
       <Account />
+
+      <h3 className="list-title">Напоминания</h3>
+      <Reminders g={g} />
 
       <h3 className="list-title">День</h3>
       <p className="label">Новый день начинается в</p>
