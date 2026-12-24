@@ -21,6 +21,7 @@
 npm run dev         # клиент на Vite (данные только локальные)
 npm run dev:worker  # сборка + Worker с /api на :8787 (нужен .dev.vars, см. .dev.vars.example)
 npm run db:migrate  # миграции локальной D1
+npm run vapid       # ключи напоминаний (--local — дописать в .dev.vars)
 npm test            # модульные тесты
 npm run check       # типы, тесты, сборка — запускать перед каждым коммитом
 npm run deploy      # только с согласия пользователя
@@ -58,5 +59,9 @@ npm run deploy      # только с согласия пользователя
 - Проверять экран в 390×844 и 1440×900, светлую и тёмную тему.
 - Секреты — только `wrangler secret put` и `.dev.vars` (в `.gitignore`).
 - Работать в ветке, коммит — одна строка на русском.
+
+## Напоминания
+
+Подписка устройства — `push_subs`, отправка — `scheduled()` в `worker/index.ts` раз в 5 минут, логика — `worker/reminders.ts` и `shared/domain/reminders.ts`, шифрование — `worker/push.ts`. Обработчик в service worker — `public/push-sw.js` (подключается через `workbox.importScripts`). Тексты напоминаний без личных подробностей. Локально задание запускается так: `npx wrangler dev --test-scheduled`, затем `curl "localhost:8787/cdn-cgi/handler/scheduled?cron=*/5+*+*+*+*"`.
 
 Подробности: `docs/CONTEXT.md` (решения), `docs/PLAN.md` (что сделано и что дальше), `docs/DEPLOY.md` (публикация).
