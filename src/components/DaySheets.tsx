@@ -8,7 +8,7 @@ import { Act, dayMode, inboxTasks, leftovers, todayTasks, unlocked, type Game } 
 import { nav } from '../nav'
 import { DISTRACTIONS, FOX, OBSTACLES, type Obstacle } from '../texts/ru'
 import { DatePick } from './DatePick'
-import { Chips, Empty, Field, Icon, Sheet } from './ui'
+import { Chips, Empty, Field, Icon, PickerInput, Sheet } from './ui'
 
 // ——— Трюм: всё из головы ———
 
@@ -170,7 +170,7 @@ export function TaskSheet({ g, id, main, date, goalId }: { g: Game; id?: string;
         <div className="two">
           <div className="field">
             <label htmlFor="task-time">Время</label>
-            <input id="task-time" type="time" value={time} onChange={(e) => setTime(e.target.value)} />
+            <PickerInput id="task-time" type="time" value={time} onChange={setTime} placeholder="Не указано" />
           </div>
           <Field label="Спутник" value={companion} onChange={setCompanion} placeholder="Подкаст, музыка" />
         </div>

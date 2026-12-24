@@ -110,3 +110,29 @@ export function Meter({ value, label }: { value: number; label: string }) {
 export function Empty({ children }: { children: ReactNode }) {
   return <p className="empty">{children}</p>
 }
+
+/**
+ * Поле даты или времени. Safari на iPhone показывает пустое поле без подсказки и задаёт ему
+ * собственную ширину, поэтому подсказка рисуется поверх, а ширина ограничена контейнером.
+ */
+export function PickerInput({ type, value, onChange, placeholder, id, min, label }: {
+  type: 'date' | 'time'
+  value: string
+  onChange: (v: string) => void
+  placeholder: string
+  id?: string
+  min?: string
+  label?: string
+}) {
+  return (
+    <span className={`picker${value ? ' filled' : ''}`}>
+      <input id={id} type={type} value={value} min={min} aria-label={label} onChange={(e) => onChange(e.target.value)} />
+      {!value && <span className="picker-ph" aria-hidden="true">{placeholder}</span>}
+      {value && (
+        <button type="button" className="picker-clear" onClick={() => onChange('')} aria-label="Очистить">
+          <Icon name="close" size={16} />
+        </button>
+      )}
+    </span>
+  )
+}

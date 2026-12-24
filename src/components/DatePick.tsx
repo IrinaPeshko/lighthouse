@@ -1,4 +1,5 @@
 import { addDays, weekday, type LocalDate } from '../../shared/domain/dates'
+import { PickerInput } from './ui'
 
 const WD = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']
 
@@ -24,10 +25,10 @@ export function DatePick({ today, value, onChange, allowNone = true }: { today: 
           </button>
         )}
       </div>
-      <label className="date-other">
-        <span>Другая дата</span>
-        <input type="date" min={today} value={other ? value : ''} onChange={(e) => e.target.value && onChange(e.target.value)} className={other ? 'on' : ''} />
-      </label>
+      <div className={`date-other${other ? ' on' : ''}`}>
+        <span className="date-other-label">Другая дата</span>
+        <PickerInput type="date" min={today} value={other ? value : ''} onChange={(v) => onChange(v || null)} placeholder="Выбрать в календаре" label="Другая дата" />
+      </div>
     </div>
   )
 }

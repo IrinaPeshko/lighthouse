@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { BALANCE } from '../../shared/domain/balance'
 import { addDays } from '../../shared/domain/dates'
 import type { DayMode, HabitData, Rec, TaskData } from '../../shared/domain/types'
-import { Chips, Icon } from '../components/ui'
+import { Chips, Icon, PickerInput } from '../components/ui'
 import { Store } from '../db/store'
 import { shortDay } from '../components/DatePick'
 import { Act, dayHabits, dayMode, dayTasks, isReturning, leftovers, newToday, plannedHabits, season, todayTasks, unlocked, useHour, type Game } from '../model'
@@ -221,10 +221,9 @@ function MorningCard({ g }: { g: Game }) {
       {main ? (
         <div className="row wrap center">
           <span className="morning-main">{main.data.title}</span>
-          <label className="time">
-            <span className="sr-only">Время главного дела</span>
-            <input type="time" value={time} onChange={(e) => setTime(e.target.value)} />
-          </label>
+          <span className="time">
+            <PickerInput type="time" value={time} onChange={setTime} placeholder="Время" label="Время главного дела" />
+          </span>
         </div>
       ) : (
         <button className="add-row" onClick={() => nav.open({ kind: 'task', main: true, date: g.today })}>

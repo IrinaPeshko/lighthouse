@@ -146,7 +146,7 @@ kbd { font: 12px var(--font-ui); border: 1px solid var(--line); border-radius: 4
 .ritual small, .goal-card small { display: block; color: var(--ink-soft); }
 .ritual-open { display: flex; flex-direction: column; gap: 10px; }
 .morning-main { flex: 1; font-weight: 600; }
-.time input { min-height: 44px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); padding: 0 10px; }
+.time { width: 150px; flex: none; }
 .mode { margin: 4px 0 8px; }
 .list-title { font: 600 13px var(--font-ui); text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-soft); margin: 22px 0 8px; display: flex; gap: 8px; align-items: baseline; }
 .count { font-weight: 400; text-transform: none; letter-spacing: 0; }
@@ -190,7 +190,7 @@ kbd { font: 12px var(--font-ui); border: 1px solid var(--line); border-radius: 4
 .row.center { justify-content: center; flex-wrap: wrap; }
 .grow { flex: 1; }
 .stack { display: flex; flex-direction: column; gap: 8px; margin: 8px 0; }
-.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
 .actions { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
 
 .field { margin: 12px 0; }
@@ -208,7 +208,7 @@ kbd { font: 12px var(--font-ui); border: 1px solid var(--line); border-radius: 4
 .chip.on { background: var(--ink); color: var(--bg); border-color: var(--ink); font-weight: 600; }
 .check-row { display: flex; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; }
 .check-row input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--moss); }
-.inline-time { margin-left: auto; min-height: 44px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); padding: 0 10px; }
+.inline-time { margin-left: auto; min-height: 44px; min-width: 0; width: 120px; -webkit-appearance: none; appearance: none; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink); padding: 0 10px; font-size: 16px; }
 .ask { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .ask > span { font-weight: 600; }
 .outcomes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
@@ -388,9 +388,24 @@ summary { cursor: pointer; min-height: 44px; display: flex; align-items: center;
 .cal-count { font-size: 11px; color: var(--ink-soft); }
 .cal-legend { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
 .tick.planned { border-style: dashed; cursor: default; }
-.date-other { display: flex; align-items: center; gap: 10px; margin-top: 8px; font-size: 14px; color: var(--ink-soft); }
-.date-other input { min-height: 44px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); padding: 0 10px; }
-.date-other input.on { border-color: var(--ink); color: var(--ink); font-weight: 600; }
+.date-other { margin-top: 12px; }
+.date-other-label { display: block; font-size: 14px; color: var(--ink-soft); margin-bottom: 6px; }
+.date-other.on .picker input { border-color: var(--ink); font-weight: 600; }
+
+/* Поля даты и времени: на iPhone у них своя минимальная ширина и нет подсказки, когда пусто. */
+.picker { position: relative; display: block; min-width: 0; width: 100%; }
+.picker input {
+  display: block; width: 100%; min-width: 0; max-width: 100%; min-height: 48px; box-sizing: border-box;
+  -webkit-appearance: none; appearance: none; padding: 10px 40px 10px 14px; border: 1px solid var(--line); border-radius: 12px;
+  background: var(--bg); color: var(--ink); font-size: 16px; text-align: left;
+}
+.picker input::-webkit-date-and-time-value { text-align: left; margin: 0; }
+.picker input::-webkit-datetime-edit { padding: 0; }
+.picker:not(.filled) input { color: transparent; }
+.picker-ph { position: absolute; left: 15px; right: 44px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; top: 50%; transform: translateY(-50%); color: var(--ink-soft); opacity: 0.75; pointer-events: none; font-size: 16px; }
+.picker-clear { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; border: 0; background: none; color: var(--ink-soft); display: grid; place-items: center; cursor: pointer; }
+.two > * { min-width: 0; }
+@media (max-width: 420px) { .two { grid-template-columns: minmax(0, 1fr); gap: 0; } }
 .ahead { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; scroll-snap-type: x mandatory; }
 .ahead-day {
   flex: 0 0 132px; scroll-snap-align: start; text-align: left; border: 1px solid var(--line); border-radius: 14px; background: var(--surface);
