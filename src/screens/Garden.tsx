@@ -161,7 +161,7 @@ export function HabitDetailSheet({ g, id }: { g: Game; id: string }) {
       </div>
       <p className="if-then">Если <em>{h.data.anchor.toLowerCase()}</em>, то <em>{h.data.mini.toLowerCase()}</em>{h.data.full ? <> (полностью: {h.data.full})</> : null}</p>
       {h.data.why && <p>Зачем: {h.data.why}</p>}
-      {h.data.env && <p>Среда: {h.data.env}</p>}
+      {h.data.env && <p>Заранее: {h.data.env}</p>}
       <p className="hint">
         {parentName(g, h)
           ? `Дни: когда был «${parentName(g, h)}». Перенесли — привычка переедет следом; не было — её не ждут.`
@@ -230,7 +230,7 @@ export function HabitSheet({ g, id }: { g: Game; id?: string }) {
       h?.id,
     )
     nav.close()
-    if (!h) nav.toast(env.trim() ? `Посажено. Сделайте сразу: ${env.trim().toLowerCase()}.` : 'Посажено. Первое повторение можно сделать уже сегодня.')
+    if (!h) nav.toast(env.trim() ? `Посажено. Подготовьте сейчас: ${env.trim().toLowerCase()}.` : 'Посажено. Первое повторение можно сделать уже сегодня.')
   }
 
   if (!h && growing.length >= limit && !asked) {
@@ -293,7 +293,7 @@ export function HabitSheet({ g, id }: { g: Game; id?: string }) {
         </div>
         <p className="hint">Пропуском считается только запланированный день. Щитов в неделю: {days.length >= 6 ? 2 : days.length >= 3 ? 1 : 0}{days.length <= 2 && days.length > 0 ? ', зато день можно перенести внутри недели' : ''}.</p>
         </>}
-        <Field label="Одно изменение среды" value={env} onChange={setEnv} placeholder="Коврик лежит у стола" hint="Сделайте его сразу после сохранения." />
+        <Field label="Что подготовить заранее" value={env} onChange={setEnv} placeholder="Коврик у стола" hint="Один раз, прямо сейчас: положите нужное на виду, чтобы начать было проще." />
         <Field label="Зачем мне это" value={why} onChange={setWhy} placeholder="Чтобы не болела спина" hint="Покажем в трудный день." />
         <button className="btn primary block" type="submit" disabled={!valid}>{h ? 'Сохранить' : 'Посадить'}</button>
         {!valid && <p className="hint">Нужны название, якорь, минимум и {parent ? 'выбранная привычка' : 'хотя бы один день'}: без плана «если — то» привычка не приживается.</p>}
