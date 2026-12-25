@@ -10,6 +10,7 @@ import { nav } from '../nav'
 import { SceneFor } from '../scene/SceneFor'
 import { FOX, MODES, UNLOCK_TEXT } from '../texts/ru'
 import { nextFreshStart } from '../../shared/domain/seasons'
+import { focusMinutes, smallTaskLimit } from '../../shared/domain/modes'
 
 const pick = (list: string[], seed: string) => list[seed.split('').reduce((s, c) => s + c.charCodeAt(0), 0) % list.length] ?? ''
 
@@ -19,6 +20,7 @@ function foxLine(g: Game, hour: number, light: number, allDone: boolean): string
   if (g.day.scroll) return FOX.closed
   if (allDone && light > 0) return FOX.allDone
   if (mode === 'fog') return FOX.fog
+  if (mode === 'full' && hour >= 4 && hour < 18) return FOX.full
   const yesterday = addDays(g.today, -1)
   const shielded = [...g.world.habits.values()].some((st) => st.days.get(yesterday) === 'shield')
   if (shielded && light === 0) return FOX.shield
@@ -29,6 +31,7 @@ function foxLine(g: Game, hour: number, light: number, allDone: boolean): string
 }
 
 const MODE_OPTIONS = (Object.keys(MODES) as DayMode[]).map((v) => ({ v, label: MODES[v].label }))
+const ENERGY_OPTIONS: { v: DayMode; label: string }[] = [{ v: 'full', label: 'Есть силы' }, { v: 'normal', label: 'Как обычно' }, { v: 'fog', label: 'Сил мало' }]
 
 export function Today({ g }: { g: Game }) {
   const hour = useHour()
@@ -45,6 +48,7 @@ export function Today({ g }: { g: Game }) {
   const showMorning = !g.day.morning && !returning && hour >= 4 && hour < 15 && !g.day.scroll
   const showEvening = unlocked(g, 'evening') && !g.day.scroll && (hour >= 18 || hour < 4)
   const fresh = newToday(g)
+  const limit = smallTaskLimit(mode)
 
   return (
     <div className="today">
@@ -74,10 +78,12 @@ export function Today({ g }: { g: Game }) {
           </button>
         )}
 
-        <div className="mode">
-          <Chips label="Режим дня" options={MODE_OPTIONS} value={mode} onChange={(m) => Act.setMode(g.today, m)} />
-          <p className="hint">{MODES[mode].hint}</p>
-        </div>
+        {!showMorning && (
+          <div className="mode">
+            <Chips label="Режим дня" options={MODE_OPTIONS} value={mode} onChange={(m) => Act.setMode(g.today, m)} />
+            <p className="hint">{MODES[mode].hint}</p>
+          </div>
+        )}
 
         <h3 className="list-title">Главное</h3>
         {main ? (
@@ -89,11 +95,11 @@ export function Today({ g }: { g: Game }) {
         )}
 
         <h3 className="list-title">
-          Малые дела <span className="count">{small.length} из {BALANCE.limits.smallTasks}</span>
+          Малые дела <span className="count">{small.length} из {Math.max(limit, small.length)}</span>
         </h3>
         {visibleSmall.map((t) => <TaskRow key={t.id} g={g} t={t} />)}
         {mode === 'fog' && small.length > visibleSmall.length && <p className="hint">Остальное подождёт до ясного дня.</p>}
-        {small.length < BALANCE.limits.smallTasks && mode !== 'fog' && (
+        {small.length < limit && mode !== 'fog' && (
           <button className="add-row" onClick={() => nav.open({ kind: 'task', date: g.today })}>
             <Icon name="plus" size={18} /> Малое дело
           </button>
@@ -143,7 +149,7 @@ function NowCard({ g, main, small, habits }: { g: Game; main?: Rec<TaskData>; sm
         <p className="now-move">{task.data.firstMove ? `Первое движение: ${task.data.firstMove}` : 'С чего начнёте в первые 2 минуты?'}</p>
         <div className="row">
           {unlocked(g, 'focus') && (
-            <button className="btn primary" onClick={() => nav.overlay({ kind: 'focus', taskId: task.id, minutes: mode === 'fog' ? 10 : 25 })}>
+            <button className="btn primary" onClick={() => nav.overlay({ kind: 'focus', taskId: task.id, minutes: focusMinutes(mode) })}>
               <Icon name="play" size={18} /> Начать
             </button>
           )}
@@ -217,7 +223,8 @@ function MorningCard({ g }: { g: Game }) {
   return (
     <div className="card ritual-open">
       <strong>Утро · 1 минута</strong>
-      <p className="hint">Выберите режим ниже и подтвердите главное дело.</p>
+      <Chips label="Как сегодня с силами?" options={ENERGY_OPTIONS} value={g.day.mode} onChange={(m) => Act.setMode(g.today, m)} />
+      <p className="hint">{g.day.mode ? `${MODES[g.day.mode].label} день. ${MODES[g.day.mode].hint}` : 'Как сегодня с силами? Можно не отвечать — день будет обычным.'}</p>
       {main ? (
         <div className="row wrap center">
           <span className="morning-main">{main.data.title}</span>

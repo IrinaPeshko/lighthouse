@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { BALANCE } from '../../shared/domain/balance'
+import { focusMinutes, smallTaskLimit } from '../../shared/domain/modes'
 import { addDays, diffDays } from '../../shared/domain/dates'
 import type { Rec, TaskData, ThoughtData } from '../../shared/domain/types'
 import { Store } from '../db/store'
@@ -131,7 +131,7 @@ export function TaskSheet({ g, id, main, date, goalId }: { g: Game; id?: string;
   const [when, setWhen] = useState<string | null>(t ? t.data.date : (date ?? null))
   const isMain = t ? !!t.data.main : !!main
   const { small } = todayTasks(g)
-  const overLimit = !t && !main && !goalId && date === g.today && small.length >= BALANCE.limits.smallTasks
+  const overLimit = !t && !main && !goalId && date === g.today && small.length >= smallTaskLimit(dayMode(g))
 
   const save = async () => {
     if (!title.trim()) return
@@ -150,7 +150,7 @@ export function TaskSheet({ g, id, main, date, goalId }: { g: Game; id?: string;
   if (overLimit) {
     return (
       <Sheet title="Что поставим на паузу?">
-        <p>На сегодня уже {BALANCE.limits.smallTasks} малых дела. Меньше выбор — легче начать.</p>
+        <p>На сегодня уже {small.length} малых дел{small.length < 5 ? 'а' : ''}. Меньше выбор — легче начать.</p>
         {small.map((s) => (
           <div className="item" key={s.id}>
             <span className="item-text static"><span className="item-title">{s.data.title}</span></span>
@@ -180,7 +180,7 @@ export function TaskSheet({ g, id, main, date, goalId }: { g: Game; id?: string;
       {t && (
         <div className="row wrap actions">
           {!t.data.main && <button className="btn" onClick={() => { void Act.makeMain(g, t.id, t.data.date && t.data.date >= g.today ? t.data.date : g.today); nav.close() }}>Сделать главным</button>}
-          {unlocked(g, 'focus') && <button className="btn" onClick={() => { nav.overlay({ kind: 'focus', taskId: t.id, minutes: 25 }) }}>Фокус</button>}
+          {unlocked(g, 'focus') && <button className="btn" onClick={() => { nav.overlay({ kind: 'focus', taskId: t.id, minutes: focusMinutes(dayMode(g)) }) }}>Фокус</button>}
           <button className="btn" onClick={() => { void Act.moveTask(t.id, null); nav.close() }}>В Трюм</button>
           {unlocked(g, 'focus') && <button className="btn ghost" onClick={() => nav.open({ kind: 'helper', taskId: t.id })}>Не могу начать</button>}
           <button className="btn ghost" onClick={() => { void Act.removeTask(t.id); nav.close() }}>Убрать</button>

@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
-import { BALANCE } from '../../shared/domain/balance'
+import { smallTaskLimit } from '../../shared/domain/modes'
 import { addDays, weekday, weekStart, type LocalDate } from '../../shared/domain/dates'
 import type { DayState } from '../../shared/domain/habit'
 import type { HabitData, Rec, TaskData } from '../../shared/domain/types'
 import { Empty, Icon } from '../components/ui'
-import { Act, dayHabits, dayTasks, type Game } from '../model'
+import { Act, dayHabits, dayMode, dayTasks, type Game } from '../model'
 import { nav, useNav } from '../nav'
 
 const MONTHS = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь']
@@ -110,7 +110,8 @@ function DayPanel({ g, d }: { g: Game; d: LocalDate }) {
   const past = d < g.today
   const future = d > g.today
   const light = g.world.light.get(d)
-  const full = small.filter((t) => !t.data.done).length >= BALANCE.limits.smallTasks
+  const limit = smallTaskLimit(d === g.today ? dayMode(g) : undefined)
+  const full = small.filter((t) => !t.data.done).length >= limit
   return (
     <section className="card day-panel" aria-live="polite">
       <h2>{d === g.today ? 'Сегодня' : dayLabel(d)}</h2>
@@ -126,7 +127,7 @@ function DayPanel({ g, d }: { g: Game; d: LocalDate }) {
       {small.map((t) => <PlanRow key={t.id} g={g} t={t} d={d} />)}
       {!past && (
         full
-          ? <p className="hint">На этот день уже {BALANCE.limits.smallTasks} малых дела. Меньше выбор — легче начать; может, другой день?</p>
+          ? <p className="hint">На этот день уже {limit} малых дел{limit < 5 ? 'а' : ''}. Меньше выбор — легче начать; может, другой день?</p>
           : <button className="add-row" onClick={() => nav.open({ kind: 'task', date: d })}><Icon name="plus" size={18} /> Малое дело</button>
       )}
       {past && small.length === 0 && <Empty>Дел не было.</Empty>}

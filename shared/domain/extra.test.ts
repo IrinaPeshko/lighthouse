@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { dueReminders } from './reminders'
 import { nextFreshStart, seasonOf } from './seasons'
+import { focusMinutes, smallTaskLimit } from './modes'
 import { isUnlocked, unlockedToday } from './unlock'
 
 describe('постепенное открытие', () => {
@@ -39,5 +40,16 @@ describe('напоминания', () => {
     const s = { ...base, minutes: 21 * 60, main: { time: '21:00' }, sent: ['habit', 'main'] as const }
     expect(dueReminders({ habit: '21:00', main: true, evening: '21:00' }, { ...s, sent: [...s.sent] })).toEqual(['evening'])
     expect(dueReminders({ evening: '21:00' }, { ...s, sent: ['habit', 'main', 'evening'] })).toEqual([])
+  })
+})
+
+describe('режим дня', () => {
+  it('полный день даёт больше малых дел и длиннее фокус, туманный — короче', () => {
+    expect(smallTaskLimit('normal')).toBe(3)
+    expect(smallTaskLimit(undefined)).toBe(3)
+    expect(smallTaskLimit('full')).toBe(5)
+    expect(focusMinutes('fog')).toBe(10)
+    expect(focusMinutes('normal')).toBe(25)
+    expect(focusMinutes('full')).toBe(45)
   })
 })
