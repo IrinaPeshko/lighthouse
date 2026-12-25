@@ -72,7 +72,7 @@ export function Today({ g }: { g: Game }) {
           <button className="card ritual" onClick={() => nav.open({ kind: 'evening' })}>
             <span>
               <strong>Вечерний свиток</strong>
-              <small>3 минуты: незаконченное, завтрашнее главное, одна удача</small>
+              <small>Итог дня: куда деть несделанное, главное на завтра, одна удача</small>
             </span>
             <Icon name="journal" />
           </button>
