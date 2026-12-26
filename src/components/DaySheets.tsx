@@ -315,7 +315,8 @@ export function SortSheet({ g }: { g: Game }) {
   const [important, setImportant] = useState<'y' | 'n'>()
   const [urgent, setUrgent] = useState<'y' | 'n'>()
   const [next, setNext] = useState('')
-  const [goalPick, setGoalPick] = useState(false)
+  const [picked, setPicked] = useState<Where>()
+  const [goalId, setGoalId] = useState<string>()
   if (!th) {
     return (
       <Sheet title="Разбор">
@@ -324,45 +325,58 @@ export function SortSheet({ g }: { g: Game }) {
       </Sheet>
     )
   }
-  const reset = () => { setImportant(undefined); setUrgent(undefined); setNext(''); setGoalPick(false) }
-  const to = async (data: Partial<TaskData> | null, where: string) => {
-    if (data) await Act.thoughtToTask(th, { ...data, firstMove: next.trim() || undefined })
-    else await Store.remove(th.id)
+  const reset = () => { setImportant(undefined); setUrgent(undefined); setNext(''); setPicked(undefined); setGoalId(undefined) }
+  const finish = (text: string) => {
     reset()
-    nav.toast(queue.length > 1 ? `${where}. Дальше следующая.` : `${where}. Трюм разобран.`)
+    nav.toast(queue.length > 1 ? `${text}. Дальше следующая.` : `${text}. Трюм разобран.`)
   }
-  const suggest = important === 'y' && urgent === 'y' ? 'today' : important === 'y' ? 'week' : urgent === 'y' ? 'today' : important === 'n' && urgent === 'n' ? 'later' : ''
+  const suggest: Where | undefined = important === 'y' && urgent === 'y' ? 'today' : important === 'y' ? 'week' : urgent === 'y' ? 'today' : important === 'n' && urgent === 'n' ? 'later' : undefined
+  const where = picked ?? suggest
   const goals = g.goals.filter((x) => x.data.status === 'active')
+  const goal = goals.find((x) => x.id === goalId)
   const yn = [{ v: 'y' as const, label: 'Да' }, { v: 'n' as const, label: 'Нет' }]
+  const places = [
+    { v: 'today' as const, label: 'Сегодня' },
+    { v: 'week' as const, label: 'На этой неделе' },
+    ...(goals.length > 0 ? [{ v: 'goal' as const, label: 'Шаг к цели' }] : []),
+    { v: 'later' as const, label: 'Когда-нибудь' },
+  ]
+  const data: Partial<TaskData> | undefined =
+    where === 'today' ? { date: g.today }
+    : where === 'week' ? { date: null }
+    : where === 'later' ? { date: null, later: true }
+    : where === 'goal' && goal ? { goalId: goal.id, chapter: goal.data.chapters.length }
+    : undefined
+  const save = async () => {
+    if (!data || !where) return
+    await Act.thoughtToTask(th, { ...data, firstMove: next.trim() || undefined })
+    finish(SAVED[where])
+  }
+  const drop = async () => {
+    await Store.remove(th.id)
+    finish('Удалено')
+  }
   return (
     <Sheet title={`Разбор · осталось ${queue.length}`}>
       <blockquote className="thought">{th.data.text}</blockquote>
       <div className="ask"><span>Важно?</span><Chips label="Важно?" options={yn} value={important} onChange={setImportant} /></div>
       <div className="ask"><span>Срочно?</span><Chips label="Срочно?" options={yn} value={urgent} onChange={setUrgent} /></div>
       <Field label="Первое движение" value={next} onChange={setNext} placeholder="необязательно" hint="Конкретно и физически: «открыть сайт магазина», а не «подарки»." />
-      <p className="label">Куда положить?</p>
-      <p className="hint">Нажмите — запись сохранится, и откроется следующая.</p>
-      {goalPick ? (
-        <div className="stack">
-          {goals.map((goal) => (
-            <button key={goal.id} className="btn block" onClick={() => to({ goalId: goal.id, chapter: goal.data.chapters.length }, 'Шаг к цели')}>
-              Шаг к цели: {goal.data.wish}
-            </button>
-          ))}
-          <button className="btn ghost" onClick={() => setGoalPick(false)}>Назад</button>
-        </div>
-      ) : (
-        <div className="outcomes">
-          <button className={`btn${suggest === 'today' ? ' primary' : ''}`} onClick={() => to({ date: g.today }, 'В делах на сегодня')}>Сегодня</button>
-          <button className={`btn${suggest === 'week' ? ' primary' : ''}`} onClick={() => to({ date: null }, 'В делах на неделю')}>На этой неделе</button>
-          {goals.length > 0 && <button className="btn" onClick={() => setGoalPick(true)}>Шаг к цели</button>}
-          <button className={`btn${suggest === 'later' ? ' primary' : ''}`} onClick={() => to({ date: null, later: true }, 'Отложено на когда-нибудь')}>Когда-нибудь</button>
-          <button className="btn ghost" onClick={() => to(null, 'Удалено')}>Удалить</button>
-        </div>
+      <p className="label">Когда</p>
+      <Chips label="Когда" options={places} value={where} onChange={setPicked} />
+      {where === 'goal' && (
+        <Chips label="Цель" options={goals.map((x) => ({ v: x.id, label: x.data.wish }))} value={goalId} onChange={setGoalId} />
       )}
+      <div className="row">
+        <button className="btn primary grow" disabled={!data} onClick={save}>Сохранить</button>
+        <button className="btn ghost" onClick={drop}>Удалить</button>
+      </div>
     </Sheet>
   )
 }
+
+type Where = 'today' | 'week' | 'goal' | 'later'
+const SAVED: Record<Where, string> = { today: 'В делах на сегодня', week: 'В делах на неделю', goal: 'Шаг к цели', later: 'Отложено на когда-нибудь' }
 
 // ——— Дело ———
 

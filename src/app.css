@@ -211,7 +211,6 @@ kbd { font: 12px var(--font-ui); border: 1px solid var(--line); border-radius: 4
 .inline-time { margin-left: auto; min-height: 44px; min-width: 0; width: 120px; -webkit-appearance: none; appearance: none; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink); padding: 0 10px; font-size: 16px; }
 .ask { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .ask > span { font-weight: 600; }
-.outcomes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
 .thought { font: italic 19px/1.4 var(--font-story); margin: 6px 0 14px; padding-left: 14px; border-left: 3px solid var(--fog); }
 .plain { padding-left: 18px; margin: 6px 0 12px; }
 .plain li { margin: 4px 0; }
