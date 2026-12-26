@@ -165,7 +165,7 @@ export const Scene = memo(function Scene({ hour, beam, lit, level, trees, fog, i
 
       {/* Остров слоями, как бумажная аппликация */}
       <path d="M60 196C90 160 140 150 200 148S320 162 345 196Z" fill={land2} />
-      <path d="M78 198C110 170 150 162 200 160S300 170 326 198Z" fill={land} />
+      <path d="M80 196C110 170 150 162 200 160S300 170 324 196Z" fill={land} />
       <path d="M60 196H345L338 206H68Z" fill={ink} opacity=".35" />
 
       {level >= 3 && (
