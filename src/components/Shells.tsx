@@ -114,10 +114,10 @@ function ShellItem({ g, t, i }: { g: Game; t: Rec<ThoughtData>; i: number }) {
       <button className="tick shell-tick" onClick={done} disabled={washing} aria-label={`Сделано: ${t.data.text}`}>
         <svg viewBox="-1 -1 14 13" aria-hidden="true"><path d={shellShape(i + t.id.length)} /></svg>
       </button>
-      <span className="item-text static">
+      <button className="item-text" onClick={() => nav.open({ kind: 'entry', id: t.id })} aria-label={`Изменить: ${t.data.text}`}>
         <span className="item-title">{t.data.text}</span>
         {t.data.occasion && <span className="item-sub">{t.data.occasion}</span>}
-      </span>
+      </button>
     </div>
   )
 }

@@ -4,6 +4,7 @@ export type Tab = 'today' | 'calendar' | 'map' | 'garden' | 'shadows' | 'journal
 
 export type Sheet =
   | { kind: 'inbox' }
+  | { kind: 'entry'; id: string }
   | { kind: 'sort' }
   | { kind: 'task'; id?: string; main?: boolean; date?: string | null; goalId?: string }
   | { kind: 'habit'; id?: string }
