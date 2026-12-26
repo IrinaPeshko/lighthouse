@@ -106,7 +106,14 @@ export function App({ update }: { update: (() => void) | null }) {
       {sheet && <DaySheetsHost g={g} sheet={sheet} />}
       {overlay?.kind === 'focus' && <FocusOverlay g={g} taskId={overlay.taskId} minutes={overlay.minutes} />}
       {overlay?.kind === 'wave' && <WaveOverlay g={g} shadowId={overlay.shadowId} />}
-      {toast && <div className="toast" role="status">{toast}</div>}
+      {toast && (
+        <div className="toast" role="status">
+          <span>{toast.text}</span>
+          {toast.action && (
+            <button className="toast-action" onClick={() => { toast.action?.run(); nav.hideToast() }}>{toast.action.label}</button>
+          )}
+        </div>
+      )}
     </div>
   )
 }

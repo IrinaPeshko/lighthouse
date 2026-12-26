@@ -4,37 +4,127 @@ import { addDays, diffDays } from '../../shared/domain/dates'
 import type { Rec, TaskData, ThoughtData } from '../../shared/domain/types'
 import { Store } from '../db/store'
 import { chime } from '../feedback'
-import { Act, dayMode, inboxTasks, leftovers, todayTasks, unlocked, type Game } from '../model'
+import { Act, dayMode, hold, inboxTasks, leftovers, shellsOn, todayTasks, unlocked, type Game } from '../model'
 import { nav } from '../nav'
-import { DISTRACTIONS, FOX, OBSTACLES, type Obstacle } from '../texts/ru'
+import { DISTRACTIONS, FOX, OBSTACLES, SHELLS, type Obstacle } from '../texts/ru'
 import { DatePick } from './DatePick'
 import { Chips, Empty, Field, Icon, PickerInput, Sheet } from './ui'
 
 // ——— Трюм: всё из головы ———
 
+type Choice = 'today' | 'tomorrow' | 'occasion' | 'someday' | 'important'
+
+const CHOICES: { v: Choice; label: string; shell?: boolean }[] = [
+  { v: 'today', label: 'Сегодня', shell: true },
+  { v: 'tomorrow', label: 'Завтра', shell: true },
+  { v: 'occasion', label: 'По случаю', shell: true },
+  { v: 'someday', label: 'Когда-нибудь' },
+  { v: 'important', label: 'Важно не забыть' },
+]
+
+function HoldItem({ title, sub, children }: { title: string; sub?: string; children?: React.ReactNode }) {
+  return (
+    <div className="item">
+      <span className="item-text static">
+        <span className="item-title">{title}</span>
+        {sub && <span className="item-sub">{sub}</span>}
+      </span>
+      {children}
+    </div>
+  )
+}
+
 export function InboxSheet({ g }: { g: Game }) {
   const [text, setText] = useState('')
-  const old = g.thoughts.filter((t) => diffDays(g.today, t.data.created) > 30)
-  const undated = inboxTasks(g)
-  const save = async () => {
-    if (!text.trim()) return
-    await Act.addThought(text)
+  const [choice, setChoice] = useState<Choice>()
+  const [occDate, setOccDate] = useState('')
+  const [occText, setOccText] = useState('')
+  const [impDate, setImpDate] = useState<string | null>(g.today)
+  const [impTime, setImpTime] = useState('')
+  const [draft, setDraft] = useState(() => crypto.randomUUID())
+  const shells = shellsOn(g)
+  const groups = hold(g)
+  const old = groups.open.filter((t) => diffDays(g.today, t.data.created) > 30)
+  const undated = inboxTasks(g).filter((t) => !t.data.later)
+  const later = inboxTasks(g).filter((t) => t.data.later)
+  const occasionMissing = choice === 'occasion' && !occDate && !occText.trim()
+
+  const save = async (force?: Choice) => {
+    const c = force ?? choice
+    if (!text.trim() || (c === 'occasion' && !occDate && !occText.trim())) return
+    const first = !g.thoughts.some((t) => t.data.lane === 'shell' || t.data.lane === 'occasion')
+    if (c === 'today') await Act.addEntry(text, 'shell', { shownFrom: g.today })
+    else if (c === 'tomorrow') await Act.addEntry(text, 'shell', { shownFrom: addDays(g.today, 1) })
+    else if (c === 'occasion') await Act.addEntry(text, 'occasion', { shownFrom: occDate || undefined, occasion: occText.trim() || undefined })
+    else if (c === 'someday') await Act.addEntry(text, 'someday')
+    else if (c === 'important') {
+      await Act.important(draft, text, impDate, impTime)
+      setDraft(crypto.randomUUID())
+      nav.toast('Добавлено в дела.')
+    } else await Act.addEntry(text, 'hold')
+    if (first && (c === 'today' || c === 'tomorrow' || c === 'occasion')) nav.toast(SHELLS.first)
     setText('')
+    setChoice(undefined)
+    setOccDate('')
+    setOccText('')
+    setImpTime('')
     chime(true)
   }
+
+  const label = { today: 'Ракушка на сегодня', tomorrow: 'Ракушка на завтра', occasion: 'По случаю', someday: 'Когда-нибудь', important: 'Добавить дело' }
+
   return (
     <Sheet title="Трюм">
       <form className="capture" onSubmit={(e) => { e.preventDefault(); void save() }}>
-        <Field label="Что в голове?" value={text} onChange={setText} placeholder="Продлить страховку…" autoFocus hint="Без категорий и дат. Разберём потом." />
-        <button className="btn primary" type="submit" disabled={!text.trim()}>Сохранить</button>
+        <div className="field">
+          <label htmlFor="capture-text">Запись</label>
+          <input
+            id="capture-text"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder={SHELLS.placeholder}
+            autoFocus
+            maxLength={300}
+            enterKeyHint="done"
+            onKeyDown={(e) => {
+              // Shift+Enter — ракушка на сегодня, Enter — в Трюм (или с выбранным вариантом).
+              if (e.key === 'Enter' && e.shiftKey && shells) {
+                e.preventDefault()
+                void save('today')
+              }
+            }}
+          />
+        </div>
+        <div className="chips capture-choices" role="radiogroup" aria-label="Куда положить">
+          {CHOICES.filter((c) => shells || !c.shell).map((c) => (
+            <button key={c.v} type="button" role="radio" aria-checked={choice === c.v} className={`chip${choice === c.v ? ' on' : ''}`} onClick={() => setChoice(choice === c.v ? undefined : c.v)}>
+              {c.label}
+            </button>
+          ))}
+        </div>
+        {!choice && <p className="hint">Без выбора — в Трюм, разберём потом.{shells ? ' На компьютере: Enter — в Трюм, Shift+Enter — ракушка на сегодня.' : ''}</p>}
+        {(choice === 'today' || choice === 'tomorrow') && <p className="hint">Мелочь будет видна три дня. Не дошли руки — её тихо унесёт в Трюм.</p>}
+        {choice === 'occasion' && (
+          <div className="sub-form">
+            <p className="hint">{SHELLS.occasionHint}</p>
+            <PickerInput type="date" min={g.today} value={occDate} onChange={setOccDate} placeholder="Дата — по желанию" label="Дата случая" />
+            <Field label="Или случай" value={occText} onChange={setOccText} placeholder="Когда будет свободный вечер" />
+          </div>
+        )}
+        {choice === 'important' && (
+          <div className="sub-form">
+            <p className="hint">{SHELLS.importantHint}</p>
+            <DatePick today={g.today} value={impDate} onChange={setImpDate} />
+            <PickerInput type="time" value={impTime} onChange={setImpTime} placeholder="Время — по желанию" label="Время" />
+          </div>
+        )}
+        <button className="btn primary block" type="submit" disabled={!text.trim() || occasionMissing}>{choice ? label[choice] : 'В Трюм'}</button>
       </form>
 
-      {g.thoughts.length > 0 && (
+      {groups.open.length > 0 && (
         <>
-          <h3 className="list-title">Записано <span className="count">{g.thoughts.length}</span></h3>
-          <ul className="plain">
-            {g.thoughts.slice(-6).reverse().map((t) => <li key={t.id}>{t.data.text}</li>)}
-          </ul>
+          <h3 className="list-title">Записано</h3>
+          <ul className="plain">{groups.open.slice(-6).reverse().map((t) => <li key={t.id}>{t.data.text}</li>)}</ul>
           <div className="row wrap">
             {unlocked(g, 'sort') ? (
               <button className="btn primary" onClick={() => nav.open({ kind: 'sort' })}>Разобрать по одной</button>
@@ -42,11 +132,49 @@ export function InboxSheet({ g }: { g: Game }) {
               <button className="btn" onClick={async () => { await Act.unlock(g, 'sort'); nav.open({ kind: 'sort' }) }}>Разобрать сейчас (разбор откроется на 3-й день)</button>
             )}
             {old.length > 0 && (
-              <button className="btn ghost" onClick={async () => { for (const t of old) await Store.remove(t.id); nav.toast(`Отпустили: ${old.length}`) }}>
-                Отпустить старше месяца ({old.length})
+              <button className="btn ghost" onClick={async () => { for (const t of old) await Act.release(t.id, g.today); nav.toast(SHELLS.released) }}>
+                Отпустить записанное больше месяца назад
               </button>
             )}
           </div>
+        </>
+      )}
+
+      {groups.shells.length > 0 && (
+        <>
+          <h3 className="list-title">Ракушки</h3>
+          {groups.shells.map((t) => (
+            <HoldItem key={t.id} title={t.data.text} sub={t.data.shownFrom && t.data.shownFrom > g.today ? `появится ${t.data.shownFrom === addDays(g.today, 1) ? 'завтра' : t.data.shownFrom}` : undefined}>
+              <button className="btn small" onClick={() => Act.shellDone(t.id, g.today)}>Сделано</button>
+            </HoldItem>
+          ))}
+        </>
+      )}
+
+      {groups.occasion.length > 0 && (
+        <>
+          <h3 className="list-title">По случаю</h3>
+          {groups.occasion.map((t) => (
+            <HoldItem key={t.id} title={t.data.text} sub={[t.data.shownFrom, t.data.occasion].filter(Boolean).join(' · ')}>
+              <button className="btn small" onClick={() => Act.shellToToday(t.id, g.today)}>На сегодня</button>
+            </HoldItem>
+          ))}
+        </>
+      )}
+
+      {(groups.someday.length > 0 || later.length > 0) && (
+        <>
+          <h3 className="list-title">Когда-нибудь</h3>
+          {groups.someday.map((t) => (
+            <HoldItem key={t.id} title={t.data.text}>
+              {shells && <button className="btn small" onClick={() => Act.shellToToday(t.id, g.today)}>На сегодня</button>}
+            </HoldItem>
+          ))}
+          {later.map((t) => (
+            <HoldItem key={t.id} title={t.data.title}>
+              <button className="btn small" onClick={() => Act.moveTask(t.id, g.today)}>В сегодня</button>
+            </HoldItem>
+          ))}
         </>
       )}
 
@@ -54,22 +182,45 @@ export function InboxSheet({ g }: { g: Game }) {
         <>
           <h3 className="list-title">Дела без даты</h3>
           {undated.map((t) => (
-            <div className="item" key={t.id}>
-              <span className="item-text static">
-                <span className="item-title">{t.data.title}</span>
-                <span className="item-sub">{t.data.later ? 'Когда-нибудь' : 'На этой неделе'}</span>
-              </span>
+            <HoldItem key={t.id} title={t.data.title} sub="На этой неделе">
               <button className="btn small" onClick={() => Act.moveTask(t.id, g.today)}>В сегодня</button>
-            </div>
+            </HoldItem>
           ))}
         </>
+      )}
+
+      {groups.drifted.length > 0 && (
+        <>
+          <h3 className="list-title">{SHELLS.drifted}</h3>
+          <p className="hint">{SHELLS.driftedHint}</p>
+          {groups.drifted.map((t) => (
+            <HoldItem key={t.id} title={t.data.text}>
+              <button className="btn small" onClick={() => Act.shellToToday(t.id, g.today)}>На сегодня</button>
+            </HoldItem>
+          ))}
+          {!unlocked(g, 'journal') && (
+            <button className="btn ghost block" onClick={async () => { await Act.releaseDrifted(g); nav.toast(SHELLS.released) }}>{SHELLS.releaseAll}</button>
+          )}
+        </>
+      )}
+
+      {groups.released.length > 0 && (
+        <details className="released">
+          <summary>Отпущенное — можно вернуть в течение месяца</summary>
+          {groups.released.map((t) => (
+            <HoldItem key={t.id} title={t.data.text}>
+              <button className="btn small ghost" onClick={() => Act.restore(t.id)}>Вернуть</button>
+            </HoldItem>
+          ))}
+        </details>
       )}
     </Sheet>
   )
 }
 
 export function SortSheet({ g }: { g: Game }) {
-  const th = g.thoughts[0]
+  const queue = hold(g).open
+  const th = queue[0]
   const [important, setImportant] = useState<'y' | 'n'>()
   const [urgent, setUrgent] = useState<'y' | 'n'>()
   const [next, setNext] = useState('')
@@ -93,7 +244,7 @@ export function SortSheet({ g }: { g: Game }) {
   const goals = g.goals.filter((x) => x.data.status === 'active')
   const yn = [{ v: 'y' as const, label: 'Да' }, { v: 'n' as const, label: 'Нет' }]
   return (
-    <Sheet title={`Разбор · осталось ${g.thoughts.length}`}>
+    <Sheet title={`Разбор · осталось ${queue.length}`}>
       <blockquote className="thought">{th.data.text}</blockquote>
       <div className="ask"><span>Важно?</span><Chips label="Важно?" options={yn} value={important} onChange={setImportant} /></div>
       <div className="ask"><span>Срочно?</span><Chips label="Срочно?" options={yn} value={urgent} onChange={setUrgent} /></div>

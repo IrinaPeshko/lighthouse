@@ -3,11 +3,12 @@ import { BALANCE } from '../shared/domain/balance'
 import { addDays, diffDays, isoWeek, type LocalDate } from '../shared/domain/dates'
 import { seasonOf } from '../shared/domain/seasons'
 import { shadowStats } from '../shared/domain/shadow'
+import { driftedIds, importantTaskId, shellState, todayShells } from '../shared/domain/shells'
 import { isUnlocked, unlockedToday, type Feature } from '../shared/domain/unlock'
 import {
   dayId, markId, SETTINGS_ID, weekId,
   type AutoRatingData, type DayData, type DayMode, type FocusData, type GoalData, type HabitData, type MarkData, type MarkKind, type Rec,
-  type SettingsData, type ShadowData, type TaskData, type ThoughtData, type UrgeData, type WeekData,
+  type SettingsData, type ShadowData, type TaskData, type ThoughtData, type ThoughtLane, type UrgeData, type WeekData,
 } from '../shared/domain/types'
 import { computeWorld, type World } from '../shared/domain/world'
 import { settings, Store, todayDate, useStoreVersion } from './db/store'
@@ -274,7 +275,35 @@ export const Act = {
 
   removeTask: (id: string) => Store.remove(id),
 
-  addThought: (text: string) => Store.put<ThoughtData>('thought', { text: text.trim(), created: todayDate() }),
+  addThought: (text: string) => Store.put<ThoughtData>('thought', { text: text.trim(), created: todayDate(), status: 'open' }),
+
+  /** Записать мысль или ракушку. Без выбора — в Трюм, как раньше. */
+  addEntry: (text: string, lane: ThoughtLane, opts: { shownFrom?: LocalDate; occasion?: string } = {}) =>
+    Store.put<ThoughtData>('thought', { text: text.trim(), created: todayDate(), status: 'open', lane, ...opts }),
+
+  /** «Важно не забыть»: обычное дело с днём и временем. Исходная мысль закрывается той же транзакцией. */
+  async important(sourceId: string, title: string, date: LocalDate | null, time: string | undefined, thought?: Rec<ThoughtData>) {
+    const today = todayDate()
+    const ops: Parameters<typeof Store.batch>[0] = [
+      { put: 'task', id: importantTaskId(sourceId), data: { title: title.trim(), date, time: time || undefined, created: today } satisfies TaskData },
+    ]
+    if (thought) ops.push({ patch: thought.id, part: { status: 'done', closedOn: today } satisfies Partial<ThoughtData> })
+    await Store.batch(ops)
+  },
+
+  shellDone: (id: string, today: LocalDate) => Store.patch<ThoughtData>(id, { status: 'done', closedOn: today }),
+  shellUndo: (id: string) => Store.patch<ThoughtData>(id, { status: 'open', closedOn: undefined }),
+  /** Вернуть на «Сегодня»: срок в три дня начинается заново. */
+  shellToToday: (id: string, today: LocalDate) => Store.patch<ThoughtData>(id, { status: 'open', lane: 'shell', shownFrom: today, closedOn: undefined }),
+  release: (id: string, today: LocalDate) => Store.patch<ThoughtData>(id, { status: 'released', closedOn: today }),
+  restore: (id: string) => Store.patch<ThoughtData>(id, { status: 'open', closedOn: undefined }),
+
+  /** Отпустить всё, что унесло течением. «Когда-нибудь» и «По случаю» остаются. */
+  async releaseDrifted(g: Game) {
+    const ids = driftedIds(g.thoughts, g.today)
+    await Store.batch(ids.map((id) => ({ patch: id, part: { status: 'released', closedOn: g.today } satisfies Partial<ThoughtData> })))
+    return ids.length
+  },
 
   async thoughtToTask(th: Rec<ThoughtData>, data: Partial<TaskData>) {
     await Act.addTask({ title: th.data.text, date: null, ...data })
@@ -316,7 +345,32 @@ export const Act = {
     await Act.addTask({ title: 'Созвон на испанском, 15 минут', firstMove: 'Открыть ссылку на звонок', date: today, main: true, time: '18:30' })
     await Act.addTask({ title: 'Продлить страховку', firstMove: 'Найти номер полиса', date: today })
     await Act.addThought('Купить подарок маме')
+    await Act.addEntry('Помыть голову', 'shell', { shownFrom: today })
+    await Act.addEntry('Написать Ане про выходные', 'shell', { shownFrom: addDays(today, -1) })
+    await Act.addEntry('Испечь печенье', 'occasion', { occasion: 'когда будет свободный вечер' })
+    await Act.addEntry('Разобрать фото с лета', 'shell', { shownFrom: addDays(today, -5) })
   },
 }
 
 export const dayMode = (g: Game): DayMode => g.day.mode ?? 'normal'
+
+export const shellsOn = (g: Game) => g.settings.shells !== false
+
+/** Записи Трюма по группам. */
+export function hold(g: Game) {
+  const by = (state: ReturnType<typeof shellState>) => g.thoughts.filter((t) => shellState(t.data, g.today) === state)
+  return {
+    open: by('hold'),
+    shells: [...by('visible'), ...by('upcoming').filter((t) => t.data.lane === 'shell')],
+    occasion: [...by('occasion'), ...by('upcoming').filter((t) => t.data.lane === 'occasion')],
+    someday: by('someday'),
+    drifted: by('drifted'),
+    released: by('released'),
+  }
+}
+
+/** Ракушки на «Сегодня». В туманный день и на экране возвращения их нет. */
+export function shellsToday(g: Game) {
+  if (!shellsOn(g) || dayMode(g) === 'fog' || isReturning(g)) return { shown: [], more: false }
+  return todayShells(g.thoughts, g.today)
+}

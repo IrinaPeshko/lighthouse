@@ -8,6 +8,7 @@ import { shortDay } from '../components/DatePick'
 import { Act, dayHabits, dayMode, dayTasks, isReturning, leftovers, newToday, plannedHabits, season, todayTasks, unlocked, useHour, type Game } from '../model'
 import { nav } from '../nav'
 import { SceneFor } from '../scene/SceneFor'
+import { SandStrip, ShellsRow } from '../components/Shells'
 import { FOX, MODES, UNLOCK_TEXT } from '../texts/ru'
 import { nextFreshStart } from '../../shared/domain/seasons'
 import { focusMinutes, smallTaskLimit } from '../../shared/domain/modes'
@@ -54,6 +55,7 @@ export function Today({ g }: { g: Game }) {
     <div className="today">
       <section className="today-hero">
         <SceneFor g={g} hour={hour} />
+        <SandStrip g={g} />
         <p className="fox" aria-live="polite">
           <span className="fox-name">Фонарь:</span> {returning ? FOX.returned : foxLine(g, hour, light, allDone)}
         </p>
@@ -113,6 +115,8 @@ export function Today({ g }: { g: Game }) {
         ) : (
           habits.map((h) => <HabitRow key={h.id} g={g} h={h} mode={mode} />)
         )}
+
+        <ShellsRow g={g} />
 
         <Ahead g={g} />
 

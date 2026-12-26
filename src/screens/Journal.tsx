@@ -4,9 +4,9 @@ import { weekId, type WeekData } from '../../shared/domain/types'
 import { Empty, Field, Meter, Sheet } from '../components/ui'
 import { chime } from '../feedback'
 import { nextFreshStart, SEASON_WEEKS } from '../../shared/domain/seasons'
-import { Act, chaptersDone, diaryUnlocked, season, shadowInfo, type Game } from '../model'
+import { Act, chaptersDone, diaryUnlocked, hold, season, shadowInfo, type Game } from '../model'
 import { nav } from '../nav'
-import { CHECK_QUESTIONS, DIARY, FINDS, WEEK_QUESTIONS } from '../texts/ru'
+import { CHECK_QUESTIONS, DIARY, FINDS, SHELLS, WEEK_QUESTIONS } from '../texts/ru'
 
 const WD = ['понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота', 'воскресенье']
 
@@ -197,8 +197,15 @@ export function WeekSheet({ g }: { g: Game }) {
   const [change, setChange] = useState(existing?.data.change ?? '')
   const [next, setNext] = useState(existing?.data.next ?? '')
   const sum = weekSummary(g)
+  const drifted = hold(g).drifted
   return (
     <Sheet title="Летопись недели">
+      {drifted.length > 0 && (
+        <div className="note">
+          <p>{SHELLS.drifted}: ракушки, до которых не дошли руки. «Когда-нибудь» и «По случаю» останутся на месте.</p>
+          <button className="btn small" onClick={async () => { await Act.releaseDrifted(g); nav.toast(SHELLS.released) }}>{SHELLS.releaseAll}</button>
+        </div>
+      )}
       <p className="stats">Активных дней {sum.active} из {sum.days} · привычек {sum.marks} из {sum.planned} · дел {sum.done} · света {sum.light}</p>
       <Field label={WEEK_QUESTIONS.helped} value={helped} onChange={setHelped} multiline placeholder="Делал растяжку сразу после кофе" />
       <Field label={WEEK_QUESTIONS.change} value={change} onChange={setChange} multiline placeholder="Чтение перенести на утро" hint="Одно правило. Больше — уже план на месяц." />

@@ -109,6 +109,13 @@ export function SettingsSheet({ g }: { g: Game }) {
       <Chips label="Начало дня" options={hours} value={String(g.settings.dayStartHour)} onChange={(v) => Act.setSettings({ dayStartHour: Number(v) })} />
       <p className="hint">Дела после полуночи относятся к прошедшему дню, пока не наступит это время.</p>
 
+      <h3 className="list-title">Ракушки</h3>
+      <label className="check-row">
+        <input type="checkbox" checked={g.settings.shells !== false} onChange={(e) => Act.setSettings({ shells: e.target.checked })} />
+        Мелкие дела-ракушки на экране «Сегодня»
+      </label>
+      <p className="hint">Мелочи вроде «помыть голову» или «написать другу»: видны три дня, потом тихо уходят в Трюм. Если выключить, записи останутся в Трюме, ничего не удалится.</p>
+
       <h3 className="list-title">Звук и вибрация</h3>
       <label className="check-row">
         <input type="checkbox" checked={g.settings.sound} onChange={(e) => Act.setSettings({ sound: e.target.checked })} />

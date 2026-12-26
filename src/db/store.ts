@@ -100,6 +100,26 @@ export const Store = {
     await save({ ...prev, data: { ...(prev.data as object), ...part }, updatedAt: stamp(), deviceId, deletedAt: null })
   },
 
+  /** Несколько записей одной транзакцией: например, закрыть мысль и создать из неё дело. */
+  async batch(ops: ({ put: RecType; id: string; data: object } | { patch: string; part: object })[]): Promise<void> {
+    const out: Rec[] = []
+    for (const op of ops) {
+      const now = stamp()
+      if ('put' in op) out.push({ id: op.id, type: op.put, data: op.data, updatedAt: now, deviceId, deletedAt: null })
+      else {
+        const prev = records.get(op.patch)
+        if (prev) out.push({ ...prev, data: { ...(prev.data as object), ...op.part }, updatedAt: now, deviceId, deletedAt: null })
+      }
+    }
+    for (const r of out) {
+      records.set(r.id, r)
+      dirty.add(r.id)
+    }
+    notify()
+    await idb.write(out, { dirty: [...dirty] })
+    onChange?.()
+  },
+
   /** Мягкое удаление: иначе запись вернётся с другого устройства. */
   async remove(id: string): Promise<void> {
     const prev = records.get(id)

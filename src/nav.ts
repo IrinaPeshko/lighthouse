@@ -23,7 +23,8 @@ export type Sheet =
 
 export type Overlay = { kind: 'focus'; taskId?: string; minutes: number } | { kind: 'wave'; shadowId: string }
 
-interface NavState { tab: Tab; sheet: Sheet | null; overlay: Overlay | null; toast: string | null; calendarDate: string | null }
+export interface Toast { text: string; action?: { label: string; run: () => void } }
+interface NavState { tab: Tab; sheet: Sheet | null; overlay: Overlay | null; toast: Toast | null; calendarDate: string | null }
 
 let state: NavState = { tab: 'today', sheet: null, overlay: null, toast: null, calendarDate: null }
 const listeners = new Set<() => void>()
@@ -47,10 +48,14 @@ export const nav = {
   open: (sheet: Sheet) => set({ sheet }),
   close: () => set({ sheet: null }),
   overlay: (overlay: Overlay | null) => set({ overlay, sheet: null }),
-  toast: (toast: string) => {
+  toast: (text: string, action?: Toast['action']) => {
     clearTimeout(toastTimer)
-    set({ toast })
-    toastTimer = window.setTimeout(() => set({ toast: null }), 3200)
+    set({ toast: { text, action } })
+    toastTimer = window.setTimeout(() => set({ toast: null }), action ? 6000 : 3200)
+  },
+  hideToast: () => {
+    clearTimeout(toastTimer)
+    set({ toast: null })
   },
 }
 
