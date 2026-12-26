@@ -325,11 +325,11 @@ export function SortSheet({ g }: { g: Game }) {
     )
   }
   const reset = () => { setImportant(undefined); setUrgent(undefined); setNext(''); setGoalPick(false) }
-  const title = next.trim() || th.data.text
-  const to = async (data: Partial<TaskData> | null) => {
-    if (data) await Act.thoughtToTask({ ...th, data: { ...th.data, text: title } } as Rec<ThoughtData>, data)
+  const to = async (data: Partial<TaskData> | null, where: string) => {
+    if (data) await Act.thoughtToTask(th, { ...data, firstMove: next.trim() || undefined })
     else await Store.remove(th.id)
     reset()
+    nav.toast(queue.length > 1 ? `${where}. Дальше следующая.` : `${where}. Трюм разобран.`)
   }
   const suggest = important === 'y' && urgent === 'y' ? 'today' : important === 'y' ? 'week' : urgent === 'y' ? 'today' : important === 'n' && urgent === 'n' ? 'later' : ''
   const goals = g.goals.filter((x) => x.data.status === 'active')
@@ -339,11 +339,13 @@ export function SortSheet({ g }: { g: Game }) {
       <blockquote className="thought">{th.data.text}</blockquote>
       <div className="ask"><span>Важно?</span><Chips label="Важно?" options={yn} value={important} onChange={setImportant} /></div>
       <div className="ask"><span>Срочно?</span><Chips label="Срочно?" options={yn} value={urgent} onChange={setUrgent} /></div>
-      <Field label="Какое следующее действие?" value={next} onChange={setNext} placeholder={th.data.text} hint="Конкретно и физически: «позвонить в страховую», а не «страховка»." />
+      <Field label="Первое движение" value={next} onChange={setNext} placeholder="необязательно" hint="Конкретно и физически: «открыть сайт магазина», а не «подарки»." />
+      <p className="label">Куда положить?</p>
+      <p className="hint">Нажмите — запись сохранится, и откроется следующая.</p>
       {goalPick ? (
         <div className="stack">
           {goals.map((goal) => (
-            <button key={goal.id} className="btn block" onClick={() => to({ goalId: goal.id, chapter: goal.data.chapters.length })}>
+            <button key={goal.id} className="btn block" onClick={() => to({ goalId: goal.id, chapter: goal.data.chapters.length }, 'Шаг к цели')}>
               Шаг к цели: {goal.data.wish}
             </button>
           ))}
@@ -351,11 +353,11 @@ export function SortSheet({ g }: { g: Game }) {
         </div>
       ) : (
         <div className="outcomes">
-          <button className={`btn${suggest === 'today' ? ' primary' : ''}`} onClick={() => to({ date: g.today })}>Сегодня</button>
-          <button className={`btn${suggest === 'week' ? ' primary' : ''}`} onClick={() => to({ date: null })}>На этой неделе</button>
+          <button className={`btn${suggest === 'today' ? ' primary' : ''}`} onClick={() => to({ date: g.today }, 'В делах на сегодня')}>Сегодня</button>
+          <button className={`btn${suggest === 'week' ? ' primary' : ''}`} onClick={() => to({ date: null }, 'В делах на неделю')}>На этой неделе</button>
           {goals.length > 0 && <button className="btn" onClick={() => setGoalPick(true)}>Шаг к цели</button>}
-          <button className={`btn${suggest === 'later' ? ' primary' : ''}`} onClick={() => to({ date: null, later: true })}>Когда-нибудь</button>
-          <button className="btn ghost" onClick={() => to(null)}>Удалить</button>
+          <button className={`btn${suggest === 'later' ? ' primary' : ''}`} onClick={() => to({ date: null, later: true }, 'Отложено на когда-нибудь')}>Когда-нибудь</button>
+          <button className="btn ghost" onClick={() => to(null, 'Удалено')}>Удалить</button>
         </div>
       )}
     </Sheet>
