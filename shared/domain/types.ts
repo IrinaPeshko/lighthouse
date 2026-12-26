@@ -42,6 +42,8 @@ export interface SettingsData {
   /** Сколько сезонов прошло до seasonStart. */
   seasonN?: number
   seaSound?: boolean
+  /** Ракушки включены (по умолчанию да). */
+  shells?: boolean
   fu?: FieldTimes
 }
 
@@ -82,7 +84,22 @@ export interface TaskData {
   created: LocalDate
 }
 
-export interface ThoughtData { text: string; created: LocalDate }
+export type ThoughtLane = 'hold' | 'shell' | 'occasion' | 'someday'
+export type ThoughtStatus = 'open' | 'done' | 'released'
+
+/** Мысль Трюма или ракушка. Старые записи без новых полей — открытые мысли Трюма. */
+export interface ThoughtData {
+  text: string
+  created: LocalDate
+  status?: ThoughtStatus
+  lane?: ThoughtLane
+  /** С какого дня видна на «Сегодня». */
+  shownFrom?: LocalDate
+  /** Случай без даты: «когда будет свободный вечер». */
+  occasion?: string
+  /** Когда сделана или отпущена. */
+  closedOn?: LocalDate
+}
 
 export type GoalStatus = 'active' | 'horizon' | 'done' | 'released'
 export interface GoalData {

@@ -29,6 +29,8 @@ export const BALANCE = {
   finds: { chance: 0.2, guaranteeAfter: 8 },
   limits: { activeGoals: 3, newHabits: 3, newHabitsFirstWeek: 1, activeShadows: 1, smallTasks: 3, smallTasksFull: 5, chapterMin: 3, chapterMax: 10 },
   focusMinutes: { fog: 10, normal: 25, full: 45 },
+  /** Ракушки: сколько дней видна на «Сегодня», сколько показывать, сколько хранить отпущенное. */
+  shells: { visibleDays: 3, todayMax: 5, restoreDays: 30 },
   dayStartHour: 4,
   goalQuietDays: 7,
   pauseDays: 2,
