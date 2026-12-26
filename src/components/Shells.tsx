@@ -3,6 +3,7 @@ import type { Rec, ThoughtData } from '../../shared/domain/types'
 import { Act, shellsToday, type Game } from '../model'
 import { nav } from '../nav'
 import { SHELLS } from '../texts/ru'
+import { phaseOf } from '../scene/Scene'
 
 const OPEN_KEY = 'mayak.shellsOpen'
 
@@ -95,13 +96,15 @@ function useShellsOpen(): [boolean, (v: boolean) => void] {
 }
 
 /** Полоса песка под сценой. Число ракушек не пишется — только силуэты. */
-export function SandStrip({ g }: { g: Game }) {
+export function SandStrip({ g, hour }: { g: Game; hour: number }) {
   const { shown } = shellsToday(g)
+  // Песок темнеет вместе с небом сцены: вечером и ночью он прохладный.
+  const phase = phaseOf(hour)
   const [, setOpen] = useShellsOpen()
   if (!shown.length) return null
   return (
     <button
-      className="sand"
+      className={`sand ${phase}`}
       onClick={() => {
         setOpen(true)
         requestAnimationFrame(() => document.getElementById('shells')?.scrollIntoView({ behavior: 'smooth', block: 'center' }))

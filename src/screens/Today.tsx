@@ -55,7 +55,7 @@ export function Today({ g }: { g: Game }) {
     <div className="today">
       <section className="today-hero">
         <SceneFor g={g} hour={hour} />
-        <SandStrip g={g} />
+        <SandStrip g={g} hour={hour} />
         <p className="fox" aria-live="polite">
           <span className="fox-name">Фонарь:</span> {returning ? FOX.returned : foxLine(g, hour, light, allDone)}
         </p>

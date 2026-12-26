@@ -16,8 +16,8 @@ export interface SceneProps {
   tint?: string
 }
 
-type Phase = 'dawn' | 'day' | 'dusk' | 'night'
-const phaseOf = (h: number): Phase => (h >= 5 && h < 8.5 ? 'dawn' : h >= 8.5 && h < 17.5 ? 'day' : h >= 17.5 && h < 20.5 ? 'dusk' : 'night')
+export type Phase = 'dawn' | 'day' | 'dusk' | 'night'
+export const phaseOf = (h: number): Phase => (h >= 5 && h < 8.5 ? 'dawn' : h >= 8.5 && h < 17.5 ? 'day' : h >= 17.5 && h < 20.5 ? 'dusk' : 'night')
 
 const SKY: Record<Phase, [string, string, string]> = {
   dawn: ['#3B4A6B', '#C98E7A', '#F2C9A0'],

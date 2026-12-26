@@ -420,6 +420,8 @@ summary { cursor: pointer; min-height: 44px; display: flex; align-items: center;
 .sand > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .sand-ground { fill: #E9DFCB; }
 @media (prefers-color-scheme: dark) { .sand-ground { fill: #2A3B4F; } }
+.sand.dusk .sand-ground { fill: #4A4A58; }
+.sand.night .sand-ground { fill: #23324A; }
 .sand-shells { position: absolute; inset: 0; }
 .shells { margin-top: 18px; border-top: 1px solid var(--line); }
 .shells-head { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; background: none; border: 0; padding: 4px 0; cursor: pointer; color: inherit; }
@@ -435,8 +437,9 @@ summary { cursor: pointer; min-height: 44px; display: flex; align-items: center;
 .toast-action { background: none; border: 0; color: inherit; font: 600 15px var(--font-ui); text-decoration: underline; text-underline-offset: 3px; min-height: 44px; padding: 0 4px; cursor: pointer; }
 
 /* Ракушка: тёплый перламутр, без янтарного. */
-:root { --shell: #F1DDD0; --shell-line: #B98E7A; --sand-1: #D9C49B; --sand-2: #C8AC7C; --sand-3: #E9D9B8; }
-@media (prefers-color-scheme: dark) { :root { --shell: #E7D2C4; --shell-line: #9C7564; --sand-1: #CDB78E; --sand-2: #B39667; --sand-3: #DCCBA8; } }
+/* Светлая тема — тёплый перламутр и золотистый песок; тёмная — холодный, как в лунном свете. */
+:root { --shell: #F8D9C2; --shell-line: #B5785C; --sand-1: #E2C394; --sand-2: #CFA46B; --sand-3: #F0DAB2; }
+@media (prefers-color-scheme: dark) { :root { --shell: #C8D4E0; --shell-line: #6F86A0; --sand-1: #8E9BAB; --sand-2: #6E7D90; --sand-3: #B3BFCC; } }
 .shell-icon { display: block; }
 .shell-body { fill: var(--shell); stroke: var(--shell-line); stroke-width: 0.9; stroke-linejoin: round; }
 .shell-line { fill: none; stroke: var(--shell-line); stroke-width: 0.8; stroke-linecap: round; }
