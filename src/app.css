@@ -421,29 +421,57 @@ summary { cursor: pointer; min-height: 44px; display: flex; align-items: center;
 .sand-ground { fill: #E9DFCB; }
 @media (prefers-color-scheme: dark) { .sand-ground { fill: #2A3B4F; } }
 .sand-shells { position: absolute; inset: 0; }
-.sand-shell { position: absolute; bottom: 5px; width: 16px; height: 14px; fill: var(--paper); stroke: var(--soil); stroke-width: 0.9; }
-@media (prefers-color-scheme: dark) { .sand-shell { fill: #C9D1D9; stroke: #6B7C8E; } }
 .shells { margin-top: 18px; border-top: 1px solid var(--line); }
 .shells-head { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; background: none; border: 0; padding: 4px 0; cursor: pointer; color: inherit; }
 .list-title.flat { margin: 0; }
 .shells-peek { display: flex; gap: 4px; }
-.shells-peek svg { width: 16px; height: 14px; fill: var(--surface-2); stroke: var(--ink-soft); stroke-width: 0.9; }
 .chev { margin-left: auto; font-size: 22px; color: var(--ink-soft); transform: rotate(90deg); transition: transform 0.2s; }
 .chev.up { transform: rotate(-90deg); }
-.shell-tick { border-style: dashed; color: var(--ink-soft); }
-.shell-tick svg { width: 20px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1; }
-.shell-item.washing { animation: wave-away 0.6s ease-in forwards; }
-@keyframes wave-away {
-  0% { transform: translateX(0); opacity: 1; }
-  40% { transform: translateX(8px) translateY(-2px); }
-  100% { transform: translateX(110%); opacity: 0; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .shell-item.washing { animation: fade-away 0.4s ease forwards !important; animation-iteration-count: 1 !important; }
-  @keyframes fade-away { to { opacity: 0; } }
-}
 .capture-choices { margin-top: 0; }
 .sub-form { display: grid; gap: 8px; margin: 4px 0 8px; }
 .released summary { color: var(--ink-soft); }
-.toast { display: flex; align-items: center; gap: 14px; }
+.toast { display: flex; align-items: center; gap: 14px; width: max-content; }
+.toast > span { flex: 1 1 auto; }
 .toast-action { background: none; border: 0; color: inherit; font: 600 15px var(--font-ui); text-decoration: underline; text-underline-offset: 3px; min-height: 44px; padding: 0 4px; cursor: pointer; }
+
+/* Ракушка: тёплый перламутр, без янтарного. */
+:root { --shell: #F1DDD0; --shell-line: #B98E7A; --sand-1: #D9C49B; --sand-2: #C8AC7C; --sand-3: #E9D9B8; }
+@media (prefers-color-scheme: dark) { :root { --shell: #E7D2C4; --shell-line: #9C7564; --sand-1: #CDB78E; --sand-2: #B39667; --sand-3: #DCCBA8; } }
+.shell-icon { display: block; }
+.shell-body { fill: var(--shell); stroke: var(--shell-line); stroke-width: 0.9; stroke-linejoin: round; }
+.shell-line { fill: none; stroke: var(--shell-line); stroke-width: 0.8; stroke-linecap: round; }
+.sand-shell { position: absolute; bottom: 2px; width: 22px; height: 22px; }
+.shells-peek .shell-icon { width: 18px; height: 18px; }
+.shell-tick { border-style: dashed; border-color: var(--line); background: transparent; }
+.shell-tick .shell-icon { width: 30px; height: 30px; transition: transform 0.2s; }
+.shell-tick:hover .shell-icon { transform: rotate(-8deg) scale(1.05); }
+.shell-item { position: relative; }
+
+/* Рассыпается песком: текст стирается слева направо, песчинки уносит ветром. */
+.shell-item.blowing .item-title {
+  -webkit-mask-image: linear-gradient(90deg, transparent 42%, #000 58%);
+  mask-image: linear-gradient(90deg, transparent 42%, #000 58%);
+  -webkit-mask-size: 260% 100%; mask-size: 260% 100%;
+  -webkit-mask-position: 100% 0; mask-position: 100% 0;
+  animation: erode 0.75s ease-in 0.05s forwards;
+}
+.shell-item.blowing .shell-tick .shell-icon { animation: erode-icon 0.55s ease-in forwards; }
+.shell-item.blowing .shell-tick { border-color: transparent; transition: border-color 0.4s; }
+@keyframes erode { to { -webkit-mask-position: 0 0; mask-position: 0 0; transform: translateX(6px); } }
+@keyframes erode-icon { to { transform: translateX(10px) rotate(25deg) scale(0.4); opacity: 0; filter: blur(2px); } }
+.grains { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
+.grain { position: absolute; border-radius: 50%; opacity: 0; animation: blow 0.75s cubic-bezier(.2,.6,.4,1) forwards; }
+.grain.tone0 { background: var(--sand-1); }
+.grain.tone1 { background: var(--sand-2); }
+.grain.tone2 { background: var(--sand-3); }
+.grain.tone3 { background: var(--shell); }
+@keyframes blow {
+  0% { opacity: 0.95; transform: translate(0, 0) scale(1); }
+  70% { opacity: 0.6; }
+  100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.5); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .grains { display: none; }
+  .shell-item.blowing .item-title, .shell-item.blowing .shell-tick .shell-icon { -webkit-mask-image: none; mask-image: none; animation: fade-out 0.4s ease forwards !important; animation-iteration-count: 1 !important; }
+  @keyframes fade-out { to { opacity: 0; } }
+}

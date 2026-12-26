@@ -121,7 +121,7 @@ export const UNLOCK_TEXT: Record<string, { title: string; text: string }> = {
 export const SHELLS = {
   placeholder: 'Что крутится в голове?',
   first: 'Записано. Можно не держать в голове',
-  done: 'Волна унесла ракушку.',
+  done: 'Ракушку унесло ветром.',
   drifted: 'Унесло течением',
   releaseAll: 'Отпустить всё',
   released: 'Стало просторнее',

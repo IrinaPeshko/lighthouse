@@ -6,17 +6,66 @@ import { SHELLS } from '../texts/ru'
 
 const OPEN_KEY = 'mayak.shellsOpen'
 
-/** Силуэты ракушек: четыре формы, без янтарного цвета. */
-const SHAPES = [
-  'M0 6C0 2 3 0 6 0s6 2 6 6c0 2-1 3-2 4H2C1 9 0 8 0 6zM3 9l1-7M6 9V1M9 9L8 2',
-  'M6 0c3 0 6 3 6 6s-3 5-6 5-6-2-6-5 3-6 6-6zM6 3c1.5 0 3 1.4 3 3S7.5 8 6 8 3 7 3 6',
-  'M1 10C0 6 2 1 7 0c2 2 4 6 4 10zM4 9l2-7M7 9l1-6',
-  'M0 5c2-4 9-6 12-2-1 4-5 7-9 6C1 8 0 7 0 5zM3 4c2-1 4-1 6 0',
-]
+type Variant = 'scallop' | 'cowrie' | 'clam' | 'spiral'
+const VARIANTS: Variant[] = ['scallop', 'spiral', 'clam', 'cowrie']
 
-export function shellShape(i: number) {
-  return SHAPES[i % SHAPES.length] ?? SHAPES[0]!
+/** Гребешок: веер с волнистым краем и рёбрышками, у основания «ушки». Строится один раз. */
+const SCALLOP = (() => {
+  const cx = 12
+  const cy = 19
+  const r = 9.6
+  const n = 8
+  const a0 = (205 * Math.PI) / 180
+  const a1 = (335 * Math.PI) / 180
+  const pt = (a: number, rr: number) => [cx + rr * Math.cos(a), cy + rr * Math.sin(a)] as const
+  const f = (v: number) => v.toFixed(2)
+  const edge = Array.from({ length: n + 1 }, (_, i) => pt(a0 + ((a1 - a0) * i) / n, r))
+  let body = `M${cx} ${cy} L${f(edge[0]![0])} ${f(edge[0]![1])}`
+  for (let i = 0; i < n; i++) {
+    const [qx, qy] = pt(a0 + ((a1 - a0) * (i + 0.5)) / n, r + 1.5)
+    body += ` Q${f(qx)} ${f(qy)} ${f(edge[i + 1]![0])} ${f(edge[i + 1]![1])}`
+  }
+  body += ' Z'
+  const ribs = edge.slice(1, -1).map(([x, y]) => `M${cx} ${cy - 0.6} L${f(x)} ${f(y)}`).join(' ')
+  return { body, ribs, ears: `M8.4 19.6 L12 17.8 L15.6 19.6 L14.8 21.4 H9.2 Z` }
+})()
+
+/** Нарисованная ракушка. Цвета из переменных темы, без янтарного: он только для света. */
+export function ShellIcon({ variant = 'scallop', className }: { variant?: Variant; className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={`shell-icon ${className ?? ''}`} aria-hidden="true">
+      {variant === 'scallop' && (
+        <>
+          <path d={SCALLOP.ears} className="shell-body" />
+          <path d={SCALLOP.body} className="shell-body" />
+          <path d={SCALLOP.ribs} className="shell-line" />
+        </>
+      )}
+      {variant === 'clam' && (
+        <>
+          <path d="M3.5 17C3.5 10 7.3 5.5 12 5.5S20.5 10 20.5 17Z" className="shell-body" />
+          <path d="M6.3 17C6.3 12 8.8 8.6 12 8.6S17.7 12 17.7 17M9 17C9 14 10.3 11.8 12 11.8S15 14 15 17" className="shell-line" />
+          <path d="M10 17h4v1.6h-4z" className="shell-body" />
+        </>
+      )}
+      {variant === 'spiral' && (
+        <>
+          <path d="M12 20.5C6.6 20.5 4 16.2 4.4 12.2 4.9 7.6 8.8 4.4 13 4.8c4 .4 6.6 3.9 5.8 7.6-.7 3.3-4.2 4.6-6.5 3-1.9-1.3-1.6-4.2.5-4.8 1.6-.5 2.9.6 2.6 2" className="shell-body" />
+          <path d="M18.8 12.4c-.7 3.3-4.2 4.6-6.5 3-1.9-1.3-1.6-4.2.5-4.8 1.6-.5 2.9.6 2.6 2M12 20.5c2.3-.3 4.6-1.6 5.8-3.6" className="shell-line" />
+        </>
+      )}
+      {variant === 'cowrie' && (
+        <>
+          <ellipse cx="12" cy="12" rx="8.5" ry="6" transform="rotate(-25 12 12)" className="shell-body" />
+          <path d="M6.4 15.2C9.6 13.8 13.4 11.4 17.6 8.8" className="shell-line" />
+          <path d="M8.6 15.4l-.4-1M10.8 14.2l-.4-1M13 12.9l-.4-1M15.2 11.5l-.4-1" className="shell-line" />
+        </>
+      )}
+    </svg>
+  )
 }
+
+const variantFor = (id: string, i: number): Variant => VARIANTS[(i + id.length) % VARIANTS.length] ?? 'scallop'
 
 function readOpen(): boolean {
   try {
@@ -64,9 +113,9 @@ export function SandStrip({ g }: { g: Game }) {
       </svg>
       <span className="sand-shells" aria-hidden="true">
         {shown.map((t, i) => (
-          <svg key={t.id} viewBox="-1 -1 14 13" className="sand-shell" style={{ left: `${12 + i * 17}%`, transform: `rotate(${(i % 3) * 14 - 14}deg)` }}>
-            <path d={shellShape(i + t.id.length)} />
-          </svg>
+          <span key={t.id} className="sand-shell" style={{ left: `${12 + i * 17}%`, transform: `rotate(${(i % 3) * 14 - 14}deg)` }}>
+            <ShellIcon variant={variantFor(t.id, i)} />
+          </span>
         ))}
       </span>
     </button>
@@ -84,14 +133,14 @@ export function ShellsRow({ g }: { g: Game }) {
         <span className="list-title flat">Ракушки</span>
         <span className="shells-peek" aria-hidden="true">
           {!open && shown.slice(0, 3).map((t, i) => (
-            <svg key={t.id} viewBox="-1 -1 14 13"><path d={shellShape(i + t.id.length)} /></svg>
+            <ShellIcon key={t.id} variant={variantFor(t.id, i)} />
           ))}
         </span>
         <span className={`chev${open ? ' up' : ''}`} aria-hidden="true">›</span>
       </button>
       {open && (
         <div className="shells-list">
-          {shown.map((t, i) => <ShellItem key={t.id} g={g} t={t} i={i} />)}
+          {shown.map((t) => <ShellItem key={t.id} g={g} t={t} />)}
           {more && <button className="quiet-link" onClick={() => nav.open({ kind: 'inbox' })}>{SHELLS.all}</button>}
         </div>
       )}
@@ -99,25 +148,60 @@ export function ShellsRow({ g }: { g: Game }) {
   )
 }
 
-function ShellItem({ g, t, i }: { g: Game; t: Rec<ThoughtData>; i: number }) {
-  const [washing, setWashing] = useState(false)
-  const done = () => {
-    setWashing(true)
-    // Волна уносит ракушку; несколько секунд можно вернуть.
+interface Grain { x: number; y: number; dx: number; dy: number; delay: number; size: number; tone: number }
+
+/** Песчинки, на которые рассыпается ракушка: слева направо, ветер уносит вправо и чуть вверх. */
+function makeGrains(width: number, height: number, seed: string): Grain[] {
+  let h = 0
+  for (const c of seed) h = (h * 31 + c.charCodeAt(0)) >>> 0
+  const rnd = () => ((h = (h * 1103515245 + 12345) >>> 0) / 0xffffffff)
+  return Array.from({ length: 64 }, () => {
+    const x = rnd() * width
+    return {
+      x,
+      y: height / 2 + (rnd() - 0.5) * height * 0.7,
+      dx: 40 + rnd() * 90,
+      dy: -28 + rnd() * 30,
+      delay: (x / width) * 0.4 + rnd() * 0.08,
+      size: 1.6 + rnd() * 2.6,
+      tone: Math.floor(rnd() * 4),
+    }
+  })
+}
+
+function ShellItem({ g, t }: { g: Game; t: Rec<ThoughtData> }) {
+  const [grains, setGrains] = useState<Grain[] | null>(null)
+  const done = (e: React.MouseEvent<HTMLButtonElement>) => {
+    const row = e.currentTarget.parentElement
+    const title = row?.querySelector('.item-title')
+    const width = title ? title.getBoundingClientRect().right - row!.getBoundingClientRect().left : 200
+    setGrains(makeGrains(Math.max(60, width), row?.getBoundingClientRect().height ?? 56, t.id))
+    // Ракушка рассыпается песком; несколько секунд можно вернуть.
     window.setTimeout(async () => {
       await Act.shellDone(t.id, g.today)
       nav.toast(SHELLS.done, { label: 'Вернуть', run: () => void Act.shellUndo(t.id) })
-    }, 600)
+    }, 1000)
   }
   return (
-    <div className={`item shell-item${washing ? ' washing' : ''}`}>
-      <button className="tick shell-tick" onClick={done} disabled={washing} aria-label={`Сделано: ${t.data.text}`}>
-        <svg viewBox="-1 -1 14 13" aria-hidden="true"><path d={shellShape(i + t.id.length)} /></svg>
+    <div className={`item shell-item${grains ? ' blowing' : ''}`}>
+      <button className="tick shell-tick" onClick={done} disabled={!!grains} aria-label={`Сделано: ${t.data.text}`}>
+        <ShellIcon variant="scallop" />
       </button>
-      <button className="item-text" onClick={() => nav.open({ kind: 'entry', id: t.id })} aria-label={`Изменить: ${t.data.text}`}>
+      <button className="item-text" onClick={() => nav.open({ kind: 'entry', id: t.id })} aria-label={`Изменить: ${t.data.text}`} disabled={!!grains}>
         <span className="item-title">{t.data.text}</span>
         {t.data.occasion && <span className="item-sub">{t.data.occasion}</span>}
       </button>
+      {grains && (
+        <span className="grains" aria-hidden="true">
+          {grains.map((p, k) => (
+            <span
+              key={k}
+              className={`grain tone${p.tone}`}
+              style={{ left: p.x, top: p.y, width: p.size, height: p.size, animationDelay: `${p.delay}s`, ['--dx' as string]: `${p.dx}px`, ['--dy' as string]: `${p.dy}px` }}
+            />
+          ))}
+        </span>
+      )}
     </div>
   )
 }
