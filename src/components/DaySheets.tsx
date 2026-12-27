@@ -340,6 +340,7 @@ export function SortSheet({ g }: { g: Game }) {
     { v: 'week' as const, label: 'На этой неделе' },
     ...(goals.length > 0 ? [{ v: 'goal' as const, label: 'Шаг к цели' }] : []),
     { v: 'later' as const, label: 'Когда-нибудь' },
+    ...(shellsOn(g) ? [{ v: 'shell' as const, label: 'Ракушка на сегодня' }] : []),
   ]
   const data: Partial<TaskData> | undefined =
     where === 'today' ? { date: g.today }
@@ -348,6 +349,11 @@ export function SortSheet({ g }: { g: Game }) {
     : where === 'goal' && goal ? { goalId: goal.id, chapter: goal.data.chapters.length }
     : undefined
   const save = async () => {
+    if (where === 'shell') {
+      const text = next.trim() ? `${th.data.text}: ${next.trim()}` : th.data.text
+      await Store.patch<ThoughtData>(th.id, { text, lane: 'shell', shownFrom: g.today, occasion: undefined })
+      return finish('Теперь это ракушка')
+    }
     if (!data || !where) return
     await Act.thoughtToTask(th, { ...data, firstMove: next.trim() || undefined })
     finish(SAVED[where])
@@ -368,15 +374,15 @@ export function SortSheet({ g }: { g: Game }) {
         <Chips label="Цель" options={goals.map((x) => ({ v: x.id, label: x.data.wish }))} value={goalId} onChange={setGoalId} />
       )}
       <div className="row">
-        <button className="btn primary grow" disabled={!data} onClick={save}>Сохранить</button>
+        <button className="btn primary grow" disabled={!data && where !== 'shell'} onClick={save}>Сохранить</button>
         <button className="btn ghost" onClick={drop}>Удалить</button>
       </div>
     </Sheet>
   )
 }
 
-type Where = 'today' | 'week' | 'goal' | 'later'
-const SAVED: Record<Where, string> = { today: 'В делах на сегодня', week: 'В делах на неделю', goal: 'Шаг к цели', later: 'Отложено на когда-нибудь' }
+type Where = 'today' | 'week' | 'goal' | 'later' | 'shell'
+const SAVED: Record<Exclude<Where, 'shell'>, string> = { today: 'В делах на сегодня', week: 'В делах на неделю', goal: 'Шаг к цели', later: 'Отложено на когда-нибудь' }
 
 // ——— Дело ———
 
