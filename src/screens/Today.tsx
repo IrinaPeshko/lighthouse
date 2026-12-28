@@ -65,8 +65,13 @@ export function Today({ g }: { g: Game }) {
       <section className="today-list">
         {fresh.length > 0 && (
           <div className="card note">
-            <p><span className="fox-name">Фонарь:</span> Сегодня на острове открылось новое: {fresh.map((f) => UNLOCK_TEXT[f]?.title).join(', ')}.</p>
-            <p className="hint">{fresh.map((f) => UNLOCK_TEXT[f]?.text).join(' ')}</p>
+            <p><span className="fox-name">Фонарь:</span> Сегодня на острове открылось новое.</p>
+            {fresh.map((f) => UNLOCK_TEXT[f] && (
+              <div key={f} className="unlock-item">
+                <p><strong>{UNLOCK_TEXT[f].title}.</strong> {UNLOCK_TEXT[f].text}</p>
+                <p className="hint">Где: {UNLOCK_TEXT[f].where}</p>
+              </div>
+            ))}
           </div>
         )}
         {showMorning && <MorningCard g={g} />}

@@ -477,3 +477,4 @@ summary { cursor: pointer; min-height: 44px; display: flex; align-items: center;
   .shell-item.blowing .item-title, .shell-item.blowing .shell-tick .shell-icon { -webkit-mask-image: none; mask-image: none; animation: fade-out 0.4s ease forwards !important; animation-iteration-count: 1 !important; }
   @keyframes fade-out { to { opacity: 0; } }
 }
+.unlock-item { margin-top: 8px; }
